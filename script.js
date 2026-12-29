@@ -74,6 +74,8 @@
   const codOrderTotal = $("#codOrderTotal");
   const codWhatsappLink = $("#codWhatsappLink");
   const codContinueBtn = $("#codContinueBtn");
+  const codBuyAgainBtn = $("#codBuyAgainBtn");
+  const codCancelOrderBtn = $("#codCancelOrderBtn");
 
   let bag = loadBag();
   let currentProduct = null;
@@ -464,9 +466,7 @@
     const order = {
       orderId: generateOrderId(),
       date: new Date().toISOString(),
-      items: bag.map((item) => ({
-        name: item.name, size: item.size, qty: item.qty, price: item.price
-      })),
+      items: bag.map((item) => Object.assign({}, item)),
       subtotal: sub,
       shipping: ship,
       total: sub + ship,
@@ -488,6 +488,50 @@
     codSuccessView.hidden = false;
     showToast("Order placed — Cash on Delivery");
     codContinueBtn.focus();
+  }
+
+  function handleBuyAgain() {
+    if (!lastOrder || !Array.isArray(lastOrder.items) || lastOrder.items.length === 0) {
+      showToast("The items from this order are unavailable.");
+      return;
+    }
+
+    bag = lastOrder.items.map((item) => Object.assign({}, item, {
+      key: item.key || item.id + "::" + item.size
+    }));
+    saveBag();
+    renderBag();
+    closeCod();
+    openCart();
+    showToast("Order items added back to your bag.");
+  }
+
+  function handleCancelOrder() {
+    if (!lastOrder) return;
+    const confirmed = window.confirm(
+      "Remove this order from this browser's order history? This does not notify the store or cancel an order already shared on WhatsApp."
+    );
+    if (!confirmed) return;
+
+    try {
+      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
+      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
+      const remainingOrders = orders.filter((order) => order.orderId !== lastOrder.orderId);
+      if (remainingOrders.length === orders.length) {
+        showToast("This order was not found in this browser's history.");
+        return;
+      }
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(remainingOrders));
+    } catch (error) {
+      console.error("Could not remove the saved COD order.", error);
+      showToast("Could not remove this order from browser history. Please try again.");
+      return;
+    }
+
+    renderOrders();
+    codSuccessView.hidden = true;
+    closeCod();
+    showToast("Order removed from this browser's history.");
   }
 
   function renderOrders() {
@@ -620,6 +664,8 @@
   codOverlay.addEventListener("click", closeCod);
   codBackBtn.addEventListener("click", () => { closeCod(); openCart(); });
   codContinueBtn.addEventListener("click", closeCod);
+  codBuyAgainBtn.addEventListener("click", handleBuyAgain);
+  codCancelOrderBtn.addEventListener("click", handleCancelOrder);
   codForm.addEventListener("submit", handleCodSubmit);
 
   menuToggle.addEventListener("click", () => {
