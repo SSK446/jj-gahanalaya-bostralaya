@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="JJ Gahanalaya and Bostralaya — handwoven Assamese Mekhela Sador and traditional Assam jewellery, made by artisans in Guwahati." />
+  <meta name="theme-color" content="#FBF8F1" />
+  <title>JJ Gahanalaya and Bostralaya — Mekhela Sador &amp; Assamese Gahana</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23A63F32'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='%23FCFAF6'%3EJJ%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Jost:wght@500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Announcement bar -->
+  <div class="announcement" role="note">
+    <span>Free shipping across India on orders over ₹10,000</span>
+    <span class="announcement__dot" aria-hidden="true">·</span>
+    <span>Handwoven &amp; handcrafted in Assam</span>
+  </div>
+  <div class="gamosa-stripe" aria-hidden="true"></div>
+
+  <!-- Header -->
+  <header class="site-header" id="top">
+    <div class="container header__inner">
+      <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M3 7h18M3 12h18M3 17h18" stroke-linecap="round" />
+        </svg>
+      </button>
+
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#collection">Shop</a>
+        <a href="#story">Our Craft</a>
+        <a href="#lookbook">Lookbook</a>
+        <a href="#visit">Visit Us</a>
+        <a href="#orders">Orders</a>
+      </nav>
+
+      <a class="brand" href="#top" aria-label="JJ Gahanalaya and Bostralaya, home">
+        <span class="brand__name">JJ Gahanalaya</span>
+        <span class="brand__sub">AND BOSTRALAYA</span>
+      </a>
+
+      <div class="header__actions">
+        <a class="header__link" href="#visit">Find us</a>
+        <button class="icon-btn cart-toggle" id="cartToggle" aria-label="Open shopping bag" aria-expanded="false" aria-controls="cartDrawer">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M5 8h14l-1 12H6L5 8Z" stroke-linejoin="round" />
+            <path d="M9 8V6a3 3 0 0 1 6 0v2" stroke-linecap="round" />
+          </svg>
+          <span class="cart-count" id="cartCount" hidden>0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile navigation -->
+  <div class="mobile-nav" id="mobileNav" hidden>
+    <nav aria-label="Mobile navigation">
+      <a href="#collection">Shop the Collection</a>
+      <a href="#story">Our Craft</a>
+      <a href="#lookbook">Lookbook</a>
+      <a href="#visit">Visit the Boutique</a>
+      <a href="#boutique-notes">From the Boutique</a>
+      <a href="#orders">Orders</a>
+    </nav>
+    <p class="mobile-nav__note">Mekhela Sador &amp; Assamese Gahana<br />Guwahati, Assam</p>
+  </div>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__copy">
+        <div class="hero__copy-inner reveal">
+          <p class="eyebrow">Muga Silk &amp; Heritage Gahana</p>
+          <h1 id="hero-title">Woven in Assam, <em>worn with pride</em></h1>
+          <p class="hero__lead">
+            Handloom Mekhela Sador in golden muga and pure silk, paired with traditional
+            Assamese ornaments crafted by our family of artisans in Guwahati.
+          </p>
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="#collection">Explore the Collection</a>
+            <a class="btn btn--text" href="#story">Our Craft <span aria-hidden="true">→</span></a>
+          </div>
+          <p class="assamese hero__assamese" lang="as">মেখেলা চাদৰ · অসমীয়া গহনা</p>
+          <div class="hero__meta">
+            <span>JJ Gahanalaya &amp; Bostralaya</span>
+            <span aria-hidden="true">·</span>
+            <span>Guwahati, Assam</span>
+            <span aria-hidden="true">·</span>
+            <span>Handloom &amp; Handcrafted</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero__visual">
+        <img src="images/hero.jpg" alt="Assamese woman draped in a golden muga silk Mekhela Sador" fetchpriority="high" />
+        <div class="hero__badge">
+          <span class="hero__badge-label">New Season</span>
+          <span class="hero__badge-title">The Muga &amp; Gahana Edit</span>
+          <span class="hero__badge-meta">Bihu &amp; wedding collection</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Values strip -->
+    <section class="values" aria-label="What we believe">
+      <div class="container values__grid">
+        <div class="value reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <path d="M16 27V12m0 0C10 12 7 9 6 5c5 0 9 2 10 7Zm0 0c6 0 9-3 10-7-5 0-9 2-10 7Z" stroke-linejoin="round" />
+          </svg>
+          <div>
+            <h3>Assam handloom</h3>
+            <p>Muga, pat &amp; eri silk from local looms</p>
+          </div>
+        </div>
+        <div class="value reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <path d="M16 5 6 10v12l10 5 10-5V10L16 5Z" stroke-linejoin="round" />
+            <path d="M6 10l10 5 10-5M16 15v12" stroke-linejoin="round" />
+          </svg>
+          <div>
+            <h3>Traditional gahana</h3>
+            <p>Thuria, dholbiri, junbiri &amp; maduli</p>
+          </div>
+        </div>
+        <div class="value reveal">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+            <path d="M8 24h16M10 24V14l6-6 6 6v10M13 24v-6h6v6" stroke-linejoin="round" stroke-linecap="round" />
+          </svg>
+          <div>
+            <h3>Made to order</h3>
+            <p>Custom blouse stitching &amp; fitting</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collection -->
+    <section class="collection section" id="collection" aria-labelledby="collection-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <p class="eyebrow">From our looms &amp; jewellers</p>
+            <h2 id="collection-title">The Collection</h2>
+          </div>
+          <p class="section-head__text">Select a piece to see its details, choose your size, and add it to your bag.</p>
+        </div>
+
+        <div class="filters" role="group" aria-label="Filter products">
+          <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">All Pieces</button>
+          <button class="filter" type="button" data-filter="clothing" aria-pressed="false">Mekhela Sador</button>
+          <button class="filter" type="button" data-filter="accessories" aria-pressed="false">Assamese Gahana</button>
+          <button class="filter" type="button" data-filter="new" aria-pressed="false">New Arrivals</button>
+        </div>
+
+        <div class="product-grid" id="productGrid">
+          <article class="product reveal" data-id="jj-ms-mising"
+            data-name="Padmini Cotton × Eri Silk Mising Mekhela Sador" data-price="9000"
+            data-category="clothing" data-tags="new"
+            data-image="images/mising-mekhela.jpg"
+            data-gallery="images/mising-mekhela.jpg"
+            data-sizes="XS,S,M,L,XL"
+            data-note="Padmini cotton × eri silk · Handwoven DMC tribal motifs"
+            data-description="A cream-beige Mising Mekhela Sador woven in Padmini cotton and eri silk, edged with black, maroon and green geometric tribal motifs worked in DMC thread. A graceful handloom piece from Dhemaji, Assam, shown here styled with traditional beaded gahana."
+            data-details="Fabric: Padmini cotton × eri silk handloom|Weave: Mising tribal motifs in DMC thread with stitched paari border|Set includes: Mekhela, Sador &amp; unstitched blouse piece|Care: Gentle hand wash; dry in shade|Origin: Handwoven in Dhemaji, Assam">
+            <div class="product__media">
+              <img src="images/mising-mekhela.jpg" alt="Cream-beige Padmini cotton and eri silk Mising Mekhela Sador with black, maroon and green geometric borders" loading="lazy" />
+              <span class="product__badge">New</span>
+              <button class="product__add" type="button" aria-label="View details and sizes for Padmini Cotton × Eri Silk Mising Mekhela Sador">View Details &amp; Sizes</button>
+            </div>
+            <div class="product__info">
+              <p class="product__category">Mekhela Sador · Mising Handloom</p>
+              <div class="product__row">
+                <h3><button class="product__title-btn" type="button">Padmini Cotton × Eri Silk Mising Mekhela Sador</button></h3>
+                <span class="product__price">₹9,000</span>
+              </div>
+              <p class="product__note">Padmini cotton × eri silk · Handwoven DMC tribal motifs</p>
+            </div>
+          </article>
+
+          <article class="product reveal" data-id="jj-ms-toss-muga"
+            data-name="Toss Muga Cotton Kesa Pat Mekhela Sador" data-price="3800"
+            data-category="clothing" data-tags="new"
+            data-image="images/toss-muga-mekhela.jpg"
+            data-gallery="images/toss-muga-mekhela.jpg"
+            data-sizes="XS,S,M,L,XL"
+            data-note="Handloom cotton × toss muga · Crimson &amp; yellow paari"
+            data-description="Warm beige and gold handloom Mekhela Sador with scattered red and yellow buta motifs and a bold crimson-and-yellow woven border. A handmade mix-toss piece that brings the glow of muga to an easy everyday cotton blend."
+            data-details="Fabric: Handloom cotton × toss muga silk blend|Weave: Woven buta motifs with wide crimson &amp; yellow contrast paari|Set includes: Mekhela, Sador &amp; unstitched blouse piece|Care: Gentle hand wash or dry clean; dry in shade|Origin: Handwoven in Assam">
+            <div class="product__media">
+              <img src="images/toss-muga-mekhela.jpg" alt="Warm beige toss muga cotton Mekhela Sador with red and yellow motifs and crimson-yellow border" loading="lazy" />
+              <span class="product__badge">New</span>
+              <button class="product__add" type="button" aria-label="View details and sizes for Toss Muga Cotton Kesa Pat Mekhela Sador">View Details &amp; Sizes</button>
+            </div>
+            <div class="product__info">
+              <p class="product__category">Mekhela Sador · Toss Handloom</p>
+              <div class="product__row">
+                <h3><button class="product__title-btn" type="button">Toss Muga Cotton Kesa Pat Mekhela Sador</button></h3>
+                <span class="product__price">₹3,800</span>
+              </div>
+              <p class="product__note">Handloom cotton × toss muga · Crimson &amp; yellow paari</p>
+            </div>
+          </article>
+
+          <article class="product reveal" data-id="jj-ms-collection"
+            data-name="Nuni Silk &amp; Cotton Toss Mekhela Sador" data-price="4450"
+            data-category="clothing" data-tags="new"
+            data-image="images/toss-collection.jpg"
+            data-gallery="images/toss-collection.jpg"
+            data-sizes="XS,S,M,L,XL"
+            data-note="Handloom nuni silk &amp; cotton · Muga-tone woven paari"
+            data-description="Folded in cream, beige and golden muga tones with maroon, red, yellow and green woven borders — our handloom nuni silk-and-cotton Mekhela Sador, shown across assorted paari colourways. Choose your favourite border at ordering; price is per set."
+            data-details="Fabric: Handloom nuni silk &amp; cotton blend|Weave: Traditional woven border &amp; motifs in maroon, red, yellow and green|Set includes: Mekhela, Sador &amp; unstitched blouse piece|Care: Dry clean or gentle hand wash; dry in shade|Origin: Handwoven in Assam">
+            <div class="product__media">
+              <img src="images/toss-collection.jpg" alt="Eight folded cream and golden Assamese toss handloom Mekhela Sador sets with maroon, red, yellow and green borders" loading="lazy" />
+              <span class="product__badge">New</span>
+              <button class="product__add" type="button" aria-label="View details and sizes for Nuni Silk & Cotton Toss Mekhela Sador">View Details &amp; Sizes</button>
+            </div>
+            <div class="product__info">
+              <p class="product__category">Mekhela Sador · Assorted Paari</p>
+              <div class="product__row">
+                <h3><button class="product__title-btn" type="button">Nuni Silk &amp; Cotton Toss Mekhela Sador</button></h3>
+                <span class="product__price">₹4,450</span>
+              </div>
+              <p class="product__note">Handloom nuni silk &amp; cotton · Muga-tone woven paari</p>
+            </div>
+          </article>
+
+          <article class="product reveal" data-id="jj-ms-ac-cotton"
+            data-name="White &amp; Blue AC Cotton Mekhela Sador" data-price="1799"
+            data-category="clothing" data-tags="new"
+            data-image="images/ac-cotton-mekhela.jpg"
+            data-gallery="images/ac-cotton-mekhela.jpg"
+            data-sizes="XS,S,M,L,XL"
+            data-note="Handloom mercerised cotton · Blue floral border &amp; tassels"
+            data-description="A breezy white-and-blue Assamese AC cotton Mekhela Sador with scattered woven motifs, subtle stripes, a floral blue border and blue-and-white tassels. Light, comfortable and made for everyday wear and Bihu mornings."
+            data-details="Fabric: Handloom mercerised AC cotton blend|Weave: Woven scattered buti, floral border &amp; latkan tassels|Set includes: Mekhela, Sador &amp; unstitched blouse piece|Care: Gentle hand wash; dry in shade|Origin: Handwoven in Assam">
+            <div class="product__media">
+              <img src="images/ac-cotton-mekhela.jpg" alt="White and blue Assamese AC cotton Mekhela Sador with floral border and tassels" loading="lazy" />
+              <span class="product__badge">New</span>
+              <button class="product__add" type="button" aria-label="View details and sizes for White & Blue AC Cotton Mekhela Sador">View Details &amp; Sizes</button>
+            </div>
+            <div class="product__info">
+              <p class="product__category">Mekhela Sador · Everyday Cotton</p>
+              <div class="product__row">
+                <h3><button class="product__title-btn" type="button">White &amp; Blue AC Cotton Mekhela Sador</button></h3>
+                <span class="product__price">₹1,799</span>
+              </div>
+              <p class="product__note">Handloom mercerised cotton · Blue floral border &amp; tassels</p>
+            </div>
+          </article>
+
+          <article class="product reveal" data-id="jj-gh-lokaparo"
+            data-name="Lokaparo Gahana Set (Red Green Golden)" data-price="18000"
+            data-category="accessories" data-tags="new"
+            data-image="images/lokaparo-set.jpg"
+            data-gallery="images/lokaparo-set.jpg"
+            data-sizes="Free Size"
+            data-note="Kesa xun · Silver base · 24K gold foil · Red-green meenakari"
+            data-description="The iconic Assamese Lokaparo (twin-pigeon) necklace and matching earrings, crafted on a pure silver base with 24-carat gold foil and red-green meenakari work, finished with a traditional red tie cord. A heritage bridal gahana from Assam."
+            data-details="Material: Pure silver base with 24K gold foil (kesa xun)|Design: Twin-pigeon (lokaparo) motif with red-green meenakari &amp; stones|Includes: Necklace with adjustable red cord &amp; matching earrings|Care: Keep dry; repolishable by our jewellers|Origin: Handcrafted in Assam">
+            <div class="product__media">
+              <img src="images/lokaparo-set.jpg" alt="Traditional Assamese Lokaparo twin-pigeon necklace and earring set with red-green meenakari" loading="lazy" />
+              <span class="product__badge">New</span>
+              <button class="product__add" type="button" aria-label="View details for Lokaparo Gahana Set (Red Green Golden)">View Details &amp; Sizes</button>
+            </div>
+            <div class="product__info">
+              <p class="product__category">Assamese Gahana · Kesa Xun</p>
+              <div class="product__row">
+                <h3><button class="product__title-btn" type="button">Lokaparo Gahana Set (Red Green Golden)</button></h3>
+                <span class="product__price">₹18,000</span>
+              </div>
+              <p class="product__note">Kesa xun · Silver base · 24K gold foil · Red-green meenakari</p>
+            </div>
+          </article>
+
+          <article class="product reveal" data-id="jj-gh-muthi-kharu"
+            data-name="Hilikha Muthi Kharu (Gam Kharu) Pair" data-price="12500"
+            data-category="accessories" data-tags="new"
+            data-image="images/muthi-kharu.jpg"
+            data-gallery="images/muthi-kharu.jpg"
+            data-sizes="Free Size"
+            data-note="Kesa xun · Silver base · Gold polish · Hilikha panels"
+            data-description="A pair of wide hinged Assamese Muthi Kharu (Gam Kharu) cuff bangles with silver-toned ridged hilikha (myrobalan) panels framed by embossed gold-toned borders and a secure pin-lock closure."
+            data-details="Material: Pure silver base with gold polish (kesa xun)|Design: Embossed hilikha motifs with gold-toned borders|Includes: Pair of hinged cuff bangles with pin-lock|Care: Keep away from moisture &amp; perfume; polish with a soft cloth|Origin: Handcrafted in Assam">
+            <div class="product__media">
+              <img src="images/muthi-kharu.jpg" alt="Pair of Assamese Hilikha Muthi Kharu wide hinged bangles with gold borders" loading="lazy" />
+              <span class="product__badge">New</span>
+              <button class="product__add" type="button" aria-label="View details for Hilikha Muthi Kharu (Gam Kharu) Pair">View Details &amp; Sizes</button>
+            </div>
+            <div class="product__info">
+              <p class="product__category">Assamese Gahana · Bangles</p>
+              <div class="product__row">
+                <h3><button class="product__title-btn" type="button">Hilikha Muthi Kharu (Gam Kharu) Pair</button></h3>
+                <span class="product__price">₹12,500</span>
+              </div>
+              <p class="product__note">Kesa xun · Silver base · Gold polish · Hilikha panels</p>
+            </div>
+          </article>
+
+          <article class="product reveal" data-id="jj-gh-junbiri"
+            data-name="Red Meenakari Junbiri Gahana Set" data-price="2240"
+            data-category="accessories" data-tags="new"
+            data-image="images/junbiri-set.jpg"
+            data-gallery="images/junbiri-set.jpg"
+            data-sizes="Free Size"
+            data-note="Gold-plated copper · Red meenakari · Necklace &amp; earrings"
+            data-description="A crescent Junbiri necklace with red stones and meenakari work, paired with matching chandelier earrings. Gold-plated copper base with a 6-month polish warranty — a bright, lightweight festive set for Bihu and pujas."
+            data-details="Material: 100% copper base with gold plating|Design: Crescent junbiri necklace with red meenakari &amp; chandelier earrings|Includes: Necklace &amp; matching pair of earrings|Care: Keep away from water &amp; perfume; store in a dry pouch|Origin: Handcrafted in Assam">
+            <div class="product__media">
+              <img src="images/junbiri-set.jpg" alt="Assamese red meenakari Junbiri necklace and earring set in gold-plated copper" loading="lazy" />
+              <span class="product__badge">New</span>
+              <button class="product__add" type="button" aria-label="View details for Red Meenakari Junbiri Gahana Set">View Details &amp; Sizes</button>
+            </div>
+            <div class="product__info">
+              <p class="product__category">Assamese Gahana · Festive Sets</p>
+              <div class="product__row">
+                <h3><button class="product__title-btn" type="button">Red Meenakari Junbiri Gahana Set</button></h3>
+                <span class="product__price">₹2,240</span>
+              </div>
+              <p class="product__note">Gold-plated copper · Red meenakari · Necklace &amp; earrings</p>
+            </div>
+          </article>
+        </div>
+
+        <p class="collection__empty" id="emptyState" hidden>No pieces in this category yet — check back soon.</p>
+      </div>
+    </section>
+
+    <!-- Story -->
+    <section class="story section" id="story" aria-labelledby="story-title">
+      <div class="container story__grid">
+        <div class="story__images reveal">
+          <img class="story__main" src="images/mekhela-jute.jpg" alt="Assamese traditional Mekhela Chador woven in natural jute and silk" loading="lazy" />
+          <img class="story__inset" src="images/motif.jpg" alt="Traditional handwoven motif of an Assamese Mekhela Sador" loading="lazy" />
+        </div>
+        <div class="story__copy reveal">
+          <p class="eyebrow">Our Craft</p>
+          <h2 id="story-title">The loom, the <em>gahana</em>, the story</h2>
+          <p>
+            JJ Gahanalaya and Bostralaya brings together two Assamese traditions under one roof:
+            the quiet skill of the handloom weaver and the patient hand of the goldsmith.
+            Our Mekhela Sador are woven in Sualkuchi and nearby villages, while our gahana
+            is shaped by artisans who still hammer each motif by hand.
+          </p>
+          <p>
+            We work in small batches so every border, every paari, and every clasp gets
+            attention. Whether it is your first Mekhela Sador or a Bihu heirloom, we are
+            here to help you wear it with ease.
+          </p>
+          <div class="story__stats">
+            <div><strong>100%</strong><span>Assam handloom</span></div>
+            <div><strong>2</strong><span>Traditions, one home</span></div>
+            <div><strong>Custom</strong><span>Blouse stitching</span></div>
+          </div>
+          <a class="btn btn--outline" href="#visit">Come say hello <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lookbook banner -->
+    <section class="lookbook" id="lookbook" aria-labelledby="lookbook-quote">
+      <img src="images/bihu.jpg" alt="Assamese Bihu dancers in traditional Mekhela Sador and gold ornaments" loading="lazy" />
+      <div class="lookbook__overlay"></div>
+      <div class="lookbook__content reveal">
+        <p class="eyebrow eyebrow--light">The Bihu &amp; Wedding Edit</p>
+        <blockquote id="lookbook-quote">“A Mekhela Sador is not just worn — it carries the warmth of the loom and the pride of Assam.”</blockquote>
+        <p class="lookbook__caption">Handwoven in Assam · Curated by JJ Gahanalaya and Bostralaya</p>
+      </div>
+    </section>
+
+    <!-- Visit -->
+    <section class="visit section" id="visit" aria-labelledby="visit-title">
+      <div class="container visit__grid">
+        <div class="visit__copy reveal">
+          <p class="eyebrow">The Boutique</p>
+          <h2 id="visit-title">Come in, stay a while</h2>
+          <p>Try on a Mekhela Sador, feel the muga silk, and explore our gahana up close. We offer complimentary blouse fitting and custom stitching on all handloom sets.</p>
+          <dl class="visit__details">
+            <div>
+              <dt>Find us</dt>
+              <dd>12 Bharalu Road, Paltan Bazaar<br />Guwahati, Assam 781008</dd>
+            </div>
+            <div>
+              <dt>Hours</dt>
+              <dd>Tuesday – Saturday · 10:30am – 7pm<br />Sunday · 11am – 5pm · Monday closed</dd>
+            </div>
+            <div>
+              <dt>Get in touch</dt>
+              <dd><a href="mailto:hello@jjgahanalaya.example">hello@jjgahanalaya.example</a><br /><a href="tel:+919864012345">+91 98640 12345</a></dd>
+            </div>
+          </dl>
+          <a class="btn btn--primary" href="https://wa.me/919864012345?text=Hello%20JJ%20Gahanalaya%20and%20Bostralaya!%20I%27d%20like%20to%20book%20a%20private%20fitting." target="_blank" rel="noopener noreferrer">Book a private fitting</a>
+        </div>
+        <div class="visit__media reveal">
+          <img src="images/textiles.jpg" alt="Folded traditional Assamese silk Mekhela Chadors" loading="lazy" />
+          <div class="visit__card">
+            <span>Our promise</span>
+            <p>Complimentary blouse stitching on every handloom Mekhela Sador.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Boutique greeting -->
+    <section class="boutique-notes section" id="boutique-notes" aria-labelledby="boutique-notes-title">
+      <div class="container boutique-notes__inner reveal">
+        <p class="eyebrow eyebrow--light">Letters from the Boutique</p>
+        <h2 id="boutique-notes-title">A little note, now and then</h2>
+        <p>New weaves, festive gahana, and early access to our Bihu collections. No noise, ever.</p>
+      </div>
+    </section>
+
+    <!-- Orders -->
+    <section class="orders section" id="orders" aria-labelledby="orders-title">
+      <div class="container orders__inner">
+        <div class="section-head reveal">
+          <div>
+            <p class="eyebrow">Your Orders</p>
+            <h2 id="orders-title">Your Orders</h2>
+          </div>
+        </div>
+
+        <div class="orders__list" id="ordersList">
+          <!-- Orders will be rendered by script.js -->
+        </div>
+
+        <p class="orders__empty" id="ordersEmpty" hidden>No orders yet — add a piece to get started.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer__grid">
+      <div class="footer__brand">
+        <span class="brand__name">JJ Gahanalaya</span>
+        <span class="brand__sub footer__sub">AND BOSTRALAYA</span>
+        <p>Mekhela Sador &amp; Assamese gahana,<br />handwoven and handcrafted in Assam.</p>
+        <p class="assamese" lang="as">মেখেলা চাদৰ · অসমীয়া গহনা</p>
+      </div>
+      <div>
+        <h3>Shop</h3>
+        <a href="#collection">All Pieces</a>
+        <a href="#collection" data-footer-filter="clothing">Mekhela Sador</a>
+        <a href="#collection" data-footer-filter="accessories">Assamese Gahana</a>
+        <a href="#collection" data-footer-filter="new">New Arrivals</a>
+      </div>
+      <div>
+        <h3>About</h3>
+        <a href="#story">Our Craft</a>
+        <a href="#lookbook">Lookbook</a>
+        <a href="#visit">Visit the Boutique</a>
+        <a href="#boutique-notes">Boutique Notes</a>
+      </div>
+      <div>
+        <h3>Follow along</h3>
+        <a href="#top">Instagram</a>
+        <a href="#top">Facebook</a>
+        <a href="mailto:hello@jjgahanalaya.example">Email us</a>
+      </div>
+    </div>
+    <div class="container footer__bottom">
+      <span>© <span id="year">2026</span> JJ Gahanalaya and Bostralaya. All rights reserved.</span>
+      <span>Guwahati, Assam · Prices in INR (₹)</span>
+    </div>
+  </footer>
+
+  <!-- Product detail modal -->
+  <div class="modal-overlay" id="detailOverlay" hidden></div>
+  <div class="product-modal" id="productModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden>
+    <button class="icon-btn product-modal__close" id="detailClose" aria-label="Close product details">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M5 5l14 14M19 5 5 19" stroke-linecap="round" />
+      </svg>
+    </button>
+    <div class="product-modal__media">
+      <img id="detailImage" src="" alt="" />
+      <div class="product-modal__thumbs" id="detailThumbs" aria-label="Product photos"></div>
+    </div>
+    <div class="product-modal__info">
+      <p class="eyebrow" id="detailCategory"></p>
+      <h2 id="detailTitle"></h2>
+      <p class="product-modal__price" id="detailPrice"></p>
+      <p class="product-modal__desc" id="detailDescription"></p>
+
+      <div class="size-block">
+        <div class="size-block__head">
+          <span class="size-block__label">Select Size</span>
+          <button class="size-guide-link" id="sizeGuideOpen" type="button">Size Guide</button>
+        </div>
+        <div class="size-options" id="detailSizes" role="group" aria-label="Available sizes"></div>
+        <p class="size-error" id="sizeError" role="alert" hidden>Please select a size before adding to your bag.</p>
+      </div>
+
+      <div class="detail-qty-row">
+        <span class="size-block__label">Quantity</span>
+        <div class="qty qty--large">
+          <button type="button" id="detailQtyDec" aria-label="Decrease quantity">−</button>
+          <span id="detailQty">1</span>
+          <button type="button" id="detailQtyInc" aria-label="Increase quantity">+</button>
+        </div>
+      </div>
+
+      <button class="btn btn--primary btn--full" id="detailAdd" type="button">Add to Bag</button>
+      <a class="detail-whatsapp" id="detailWhatsapp" href="#" target="_blank" rel="noopener noreferrer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm5.8 14.1c-.2.6-1.4 1.2-1.9 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.4-5.1-4.6-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.2-.3.5-.4.7-.4h.5c.2 0 .4 0 .6.4l.8 1.9c.1.2.1.4 0 .6l-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2 1.3 2.3 1.5.3.1.5.1.6-.1l.8-.9c.2-.3.4-.2.6-.1l1.9.9c.2.1.4.1.5.2.1.2.1.7-.1 1.3Z"/></svg>
+        Enquire on WhatsApp
+      </a>
+
+      <div class="product-modal__details">
+        <h3>Details &amp; Care</h3>
+        <ul id="detailList"></ul>
+      </div>
+      <p class="product-modal__note">Free shipping across India on orders over ₹10,000 · Custom sizing available on request</p>
+    </div>
+  </div>
+
+  <!-- Size guide modal -->
+  <div class="modal-overlay" id="sizeOverlay" hidden></div>
+  <div class="size-modal" id="sizeModal" role="dialog" aria-modal="true" aria-labelledby="sizeModalTitle" hidden>
+    <button class="icon-btn size-modal__close" id="sizeGuideClose" aria-label="Close size guide">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M5 5l14 14M19 5 5 19" stroke-linecap="round" />
+      </svg>
+    </button>
+    <p class="eyebrow">Fit &amp; Measurements</p>
+    <h2 id="sizeModalTitle">Mekhela Sador Size Guide</h2>
+    <p class="size-modal__intro">Measurements are approximate body / blouse measurements in inches. Each Mekhela Sador includes an unstitched blouse piece; custom stitching is complimentary at our Guwahati boutique.</p>
+    <div class="size-table-wrap">
+      <table class="size-table">
+        <thead>
+          <tr><th>Size</th><th>Bust (in)</th><th>Waist (in)</th><th>Hip (in)</th><th>Blouse Length (in)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>XS</td><td>32</td><td>26</td><td>35</td><td>14</td></tr>
+          <tr><td>S</td><td>34</td><td>28</td><td>37</td><td>14.5</td></tr>
+          <tr><td>M</td><td>36</td><td>30</td><td>39</td><td>15</td></tr>
+          <tr><td>L</td><td>38</td><td>32</td><td>41</td><td>15.5</td></tr>
+          <tr><td>XL</td><td>40</td><td>34</td><td>43</td><td>16</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="size-modal__note">Assamese gahana (jewellery) is <strong>Free Size</strong> with adjustable cords or push-back closures. Need a custom fit? Email us at <a href="mailto:hello@jjgahanalaya.example">hello@jjgahanalaya.example</a>.</p>
+  </div>
+
+  <!-- Shopping bag drawer -->
+  <div class="drawer-overlay" id="cartOverlay" hidden></div>
+  <aside class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartTitle" hidden>
+    <div class="cart-drawer__header">
+      <h2 id="cartTitle">Your Bag <span id="cartTitleCount">(0)</span></h2>
+      <button class="icon-btn" id="cartClose" aria-label="Close shopping bag">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M5 5l14 14M19 5 5 19" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
+    <div class="cart-drawer__body" id="cartItems"></div>
+    <div class="cart-drawer__footer" id="cartFooter" hidden>
+      <div class="cart-drawer__shipping" id="shippingNote"></div>
+      <div class="cart-drawer__subtotal">
+        <span>Subtotal</span>
+        <strong id="cartSubtotal">₹0</strong>
+      </div>
+      <p class="cart-drawer__tax">Pay Cash on Delivery at your doorstep, or pay online with Razorpay.</p>
+      <button class="btn btn--primary btn--full" id="checkoutBtn" type="button">Cash on Delivery Checkout</button>
+      <button class="btn btn--outline btn--full" id="razorpayCheckoutBtn" type="button">Pay Online (Razorpay)</button>
+      <a class="btn btn--whatsapp btn--full" id="cartWhatsapp" href="https://wa.me/919864012345" target="_blank" rel="noopener noreferrer">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm5.8 14.1c-.2.6-1.4 1.2-1.9 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.4-5.1-4.6-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.2-.3.5-.4.7-.4h.5c.2 0 .4 0 .6.4l.8 1.9c.1.2.1.4 0 .6l-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2 1.3 2.3 1.5.3.1.5.1.6-.1l.8-.9c.2-.3.4-.2.6-.1l1.9.9c.2.1.4.1.5.2.1.2.1.7-.1 1.3Z"/></svg>
+        Order on WhatsApp
+      </a>
+    </div>
+  </aside>
+
+  <!-- COD checkout modal -->
+  <div class="modal-overlay" id="codOverlay" hidden></div>
+  <div class="cod-modal" id="codModal" role="dialog" aria-modal="true" aria-labelledby="codTitle" hidden>
+    <button class="icon-btn cod-modal__close" id="codClose" aria-label="Close checkout">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M5 5l14 14M19 5 5 19" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <div id="codFormView">
+      <p class="eyebrow">Cash on Delivery</p>
+      <h2 id="codTitle">Complete your order</h2>
+      <p class="cod-modal__intro">No payment now — pay in cash when your order arrives. We'll call to confirm before dispatch.</p>
+
+      <div class="cod-summary" id="codSummary"></div>
+
+      <form class="cod-form" id="codForm" novalidate>
+        <div class="cod-form__row">
+          <label for="codName">Full name *</label>
+          <input id="codName" name="name" type="text" autocomplete="name" placeholder="Your full name" required />
+        </div>
+        <div class="cod-form__row">
+          <label for="codPhone">Mobile number *</label>
+          <input id="codPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number" required />
+        </div>
+        <div class="cod-form__row">
+          <label for="codAddress">Street address *</label>
+          <input id="codAddress" name="address" type="text" autocomplete="street-address" placeholder="House / flat no., street, landmark" required />
+        </div>
+        <div class="cod-form__row cod-form__row--split">
+          <div>
+            <label for="codCity">City *</label>
+            <input id="codCity" name="city" type="text" autocomplete="address-level2" placeholder="City" required />
+          </div>
+          <div>
+            <label for="codPincode">PIN code *</label>
+            <input id="codPincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN" maxlength="6" required />
+          </div>
+        </div>
+        <div class="cod-form__row">
+          <label for="codNotes">Delivery notes (optional)</label>
+          <textarea id="codNotes" name="notes" rows="2" placeholder="Blouse stitching or delivery instructions"></textarea>
+        </div>
+        <p class="cod-form__error" id="codFormError" role="alert" hidden></p>
+        <button class="btn btn--primary btn--full" id="codPlaceBtn" type="submit">Place Order</button>
+        <button class="btn btn--text cod-form__back" id="codBackBtn" type="button">← Back to bag</button>
+      </form>
+    </div>
+
+    <div class="cod-success" id="codSuccessView" hidden>
+      <div class="cod-success__icon" aria-hidden="true">✓</div>
+      <p class="eyebrow">Order confirmed</p>
+      <h2>Thank you for your order!</h2>
+      <p>Your order <strong id="codOrderId"></strong> for <strong id="codOrderTotal"></strong> is placed with <strong>Cash on Delivery</strong>. We'll call you shortly to confirm before dispatch.</p>
+      <a class="btn btn--whatsapp btn--full" id="codWhatsappLink" href="#" target="_blank" rel="noopener noreferrer">
+        Send order details on WhatsApp
+      </a>
+      <button class="btn btn--outline btn--full" id="codContinueBtn" type="button">Continue shopping</button>
+    </div>
+  </div>
+
+  <!-- Razorpay online payment modal -->
+  <div class="modal-overlay" id="razorpayOverlay" hidden></div>
+  <div class="cod-modal" id="razorpayModal" role="dialog" aria-modal="true" aria-labelledby="razorpayTitle" hidden>
+    <button class="icon-btn cod-modal__close" id="razorpayClose" aria-label="Close payment">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M5 5l14 14M19 5l-14 14" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <div id="razorpayFormView">
+      <p class="eyebrow">Pay Online</p>
+      <h2 id="razorpayTitle">Checkout with Razorpay</h2>
+      <p class="cod-modal__intro">Pay securely online via Razorpay (UPI, cards, net banking). The order is confirmed once payment is received.</p>
+      <div class="cod-summary" id="razorpaySummary"></div>
+      <p class="cod-form__error" id="razorpayError" role="alert" hidden></p>
+      <button class="btn btn--primary btn--full" id="razorpayPayBtn" type="button">Pay Online</button>
+      <button class="btn btn--text cod-form__back" id="razorpayBackBtn" type="button">← Back to bag</button>
+    </div>
+
+    <div class="cod-success" id="razorpaySuccessView" hidden>
+      <div class="cod-success__icon" aria-hidden="true">✓</div>
+      <p class="eyebrow">Payment received</p>
+      <h2>Thank you for your order!</h2>
+      <p>Your order <strong id="razorpayOrderId"></strong> for <strong id="razorpayOrderTotal"></strong> is placed via <strong>Razorpay</strong>. A payment receipt has been sent to your WhatsApp.</p>
+      <a class="btn btn--whatsapp btn--full" id="razorpayWhatsappLink" href="#" target="_blank" rel="noopener noreferrer">
+        Send order details on WhatsApp
+      </a>
+      <button class="btn btn--outline btn--full" id="razorpayContinueBtn" type="button">Continue shopping</button>
+    </div>
+  </div>
+
+  <!-- Floating WhatsApp button -->
+  <a class="whatsapp-float" id="whatsappFloat" href="https://wa.me/919864012345" target="_blank" rel="noopener noreferrer" aria-label="Order on WhatsApp">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm5.8 14.1c-.2.6-1.4 1.2-1.9 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.4-5.1-4.6-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.2-.3.5-.4.7-.4h.5c.2 0 .4 0 .6.4l.8 1.9c.1.2.1.4 0 .6l-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2 1.3 2.3 1.5.3.1.5.1.6-.1l.8-.9c.2-.3.4-.2.6-.1l1.9.9c.2.1.4.1.5.2.1.2.1.7-.1 1.3Z"/></svg>
+    <span class="whatsapp-float__label">Order on WhatsApp</span>
+  </a>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
