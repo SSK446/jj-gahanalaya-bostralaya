@@ -743,6 +743,7 @@ body * {
 .orders__item-details p { font-size: 14px; color: var(--ink-soft); }
 .orders__item-payment { margin-top: 4px; color: var(--muted); font-size: 13px; }
 .orders__item-total { font-family: var(--serif); font-size: 20px; font-weight: 500; color: var(--gamosa); }
+.orders__item-actions { display: grid; gap: 8px; }
 .orders__empty { font-size: 15px; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {

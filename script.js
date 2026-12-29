@@ -37,6 +37,7 @@
   const checkoutBtn = $("#checkoutBtn");
   const cartWhatsapp = $("#cartWhatsapp");
   const whatsappFloat = $("#whatsappFloat");
+  const ordersList = $("#ordersList");
   const toast = $("#toast");
 
   const detailOverlay = $("#detailOverlay");
@@ -74,8 +75,6 @@
   const codOrderTotal = $("#codOrderTotal");
   const codWhatsappLink = $("#codWhatsappLink");
   const codContinueBtn = $("#codContinueBtn");
-  const codBuyAgainBtn = $("#codBuyAgainBtn");
-  const codCancelOrderBtn = $("#codCancelOrderBtn");
 
   let bag = loadBag();
   let currentProduct = null;
@@ -475,6 +474,7 @@
     };
     saveOrder(order);
     lastOrder = order;
+    renderOrders();
 
     codOrderId.textContent = order.orderId;
     codOrderTotal.textContent = formatPrice(order.total);
@@ -490,38 +490,79 @@
     codContinueBtn.focus();
   }
 
-  function handleBuyAgain() {
-    if (!lastOrder || !Array.isArray(lastOrder.items) || lastOrder.items.length === 0) {
+  function orderItemToBagItem(item) {
+    if (!item || typeof item.name !== "string" || typeof item.size !== "string") return null;
+    const product = $$(".product").find((card) => card.dataset.name === item.name);
+    const id = item.id || (product && product.dataset.id);
+    const qty = Number(item.qty);
+    const price = Number(item.price);
+    if (!id || !Number.isInteger(qty) || qty < 1 || !Number.isFinite(price) || price < 0) return null;
+
+    return {
+      key: typeof item.key === "string" ? item.key : id + "::" + item.size,
+      id: id,
+      name: item.name,
+      price: price,
+      image: item.image || (product && product.dataset.image) || "",
+      size: item.size,
+      qty: qty
+    };
+  }
+
+  function handleBuyAgain(orderId) {
+    let order;
+    try {
+      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
+      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
+      order = orders.find((savedOrder) => savedOrder.orderId === orderId);
+    } catch (error) {
+      console.error("Could not load the saved COD order.", error);
+      showToast("Could not load this order. Please try again.");
+      return;
+    }
+
+    if (!order || !Array.isArray(order.items) || order.items.length === 0) {
       showToast("The items from this order are unavailable.");
       return;
     }
 
-    bag = lastOrder.items.map((item) => Object.assign({}, item, {
-      key: item.key || item.id + "::" + item.size
-    }));
+    const items = order.items.map(orderItemToBagItem);
+    if (items.some((item) => !item)) {
+      showToast("Some items from this order are no longer available.");
+      return;
+    }
+    items.forEach((item) => {
+      const existing = bag.find((bagItem) => bagItem.key === item.key);
+      if (existing) existing.qty += item.qty;
+      else bag.push(item);
+    });
     saveBag();
     renderBag();
-    closeCod();
     openCart();
     showToast("Order items added back to your bag.");
   }
 
-  function handleCancelOrder() {
-    if (!lastOrder) return;
-    const confirmed = window.confirm(
-      "Remove this order from this browser's order history? This does not notify the store or cancel an order already shared on WhatsApp."
-    );
-    if (!confirmed) return;
+  function handleCancelOrder(orderId) {
+    let orders;
+    try {
+      orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
+      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
+    } catch (error) {
+      console.error("Could not load saved COD orders.", error);
+      showToast("Could not load your order history. Please try again.");
+      return;
+    }
+
+    if (!orders.some((order) => order.orderId === orderId)) {
+      showToast("This order was not found in your browser's history.");
+      return;
+    }
+    if (!window.confirm(
+      "Remove order " + orderId + " from this browser's order history? This does not notify the store or cancel an order already shared on WhatsApp."
+    )) return;
 
     try {
-      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
-      const remainingOrders = orders.filter((order) => order.orderId !== lastOrder.orderId);
-      if (remainingOrders.length === orders.length) {
-        showToast("This order was not found in this browser's history.");
-        return;
-      }
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(remainingOrders));
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders.filter((order) => order.orderId !== orderId)));
     } catch (error) {
       console.error("Could not remove the saved COD order.", error);
       showToast("Could not remove this order from browser history. Please try again.");
@@ -529,14 +570,11 @@
     }
 
     renderOrders();
-    codSuccessView.hidden = true;
-    closeCod();
     showToast("Order removed from this browser's history.");
   }
 
   function renderOrders() {
-    const orders = JSON.parse(localStorage.getItem('jj_gahanalaya_orders_v1') || '[]');
-    const ordersList = document.getElementById('ordersList');
+    const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
     const ordersEmpty = document.getElementById('ordersEmpty');
 
     // Product image mapping - matches product data-image values to product names
@@ -559,12 +597,16 @@
     ordersList.hidden = false;
     ordersEmpty.hidden = true;
 
-    ordersList.innerHTML = orders.map((order, index) => {
+    ordersList.innerHTML = orders.map((order) => {
       const date = new Date(order.date);
       const orderDate = `${date.getDate()} ${date.toLocaleString('default', { month: 'short' })} ${date.getFullYear()}`;
-      const items = order.items.map((item) => `${item.name} (${item.size}) × ${item.qty}`).join(', ');
       const payment = order.paymentMethod || 'Cash on Delivery';
-      const image = productImages[order.items[0] ? order.items[0].name : ''] || 'images/heritage.jpg';
+      const firstItem = order.items[0];
+      const product = firstItem && $$(".product").find((card) => card.dataset.name === firstItem.name);
+      const image = (firstItem && firstItem.image) ||
+        (product && product.dataset.image) ||
+        productImages[firstItem ? firstItem.name : ''] ||
+        'images/heritage.jpg';
       
       return `
         <div class="orders__item">
@@ -580,6 +622,10 @@
             <p class="orders__item-payment">Payment: ${payment}</p>
           </div>
           <span class="orders__item-total">${formatPrice(order.total)}</span>
+          <div class="orders__item-actions">
+            <button class="btn btn--outline btn--full" type="button" data-order-action="buy-again" data-order-id="${escapeAttr(order.orderId)}">Buy Again</button>
+            <button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>
+          </div>
         </div>
       `;
     }).join("");
@@ -660,12 +706,17 @@
 
   checkoutBtn.addEventListener("click", openCod);
 
+  ordersList.addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-order-action]");
+    if (!btn) return;
+    if (btn.dataset.orderAction === "buy-again") handleBuyAgain(btn.dataset.orderId);
+    if (btn.dataset.orderAction === "cancel") handleCancelOrder(btn.dataset.orderId);
+  });
+
   codClose.addEventListener("click", closeCod);
   codOverlay.addEventListener("click", closeCod);
   codBackBtn.addEventListener("click", () => { closeCod(); openCart(); });
   codContinueBtn.addEventListener("click", closeCod);
-  codBuyAgainBtn.addEventListener("click", handleBuyAgain);
-  codCancelOrderBtn.addEventListener("click", handleCancelOrder);
   codForm.addEventListener("submit", handleCodSubmit);
 
   menuToggle.addEventListener("click", () => {

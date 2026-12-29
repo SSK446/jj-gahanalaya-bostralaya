@@ -12,7 +12,7 @@ A responsive, single-page boutique website for Assamese **Mekhela Sador** and tr
 - **Sizes**: XS–XL for Mekhela Sador with an interactive **Size Guide** (inches chart + custom stitching note); Free Size for jewellery
 - **Indian rupee pricing (₹)** with Indian digit grouping; free shipping threshold of ₹10,000
 - **Shopping bag**: items keyed by product + size, quantity controls, remove, subtotal in ₹, saved in browser storage
-- **Cash on Delivery checkout**: delivery form with validation, order summary in ₹ (free delivery over ₹10,000, else ₹150), order confirmation with generated order ID saved locally in the browser, plus **Buy Again** and local-history-only **Cancel Order** actions
+- **Cash on Delivery checkout**: delivery form with validation, order summary in ₹ (free delivery over ₹10,000, else ₹150), order confirmation with generated order ID saved locally in the browser, plus **Buy Again** and local-history-only **Cancel Order** actions on each order card
 - **WhatsApp ordering**: floating WhatsApp button, "Order on WhatsApp" in the bag, and "Enquire on WhatsApp" in product details — each pre-fills product/order details in ₹
 - Mobile navigation, scroll animations, keyboard-accessible dialogs (Esc to close)
 - 7 products built from the 7 customer-supplied photographs, each matched to its exact Assamese name and December 2026 Guwahati market price
