@@ -7,7 +7,7 @@ GitHub: https://github.com/SSK446/jj-gahanalaya-bostralaya
 A responsive, single-page boutique website for Assamese **Mekhela Sador** and traditional **Assamese gahana (jewellery)**, with a warm, artisanal look inspired by muga silk and the gamosa.
 
 ## What's included
-- Editorial hero, craft values, filterable collection (All / Mekhela Sador / Assamese Gahana / New Arrivals), "Our Craft" story, Bihu lookbook, boutique visit details, a greeting from the boutique, and footer
+- Editorial hero, craft values, filterable collection (All / Mekhela Sador / Assamese Gohona / New Arrivals), "Our Craft" story, Bihu lookbook, boutique visit details, a greeting from the boutique, and footer
 - **Product detail view**: click any product image, title, or "View Details & Sizes" to open a detail modal with photo gallery, description, craft & care details, quantity, and size selection
 - **Sizes**: XS–XL for Mekhela Sador with an interactive **Size Guide** (inches chart + custom stitching note); Free Size for jewellery
 - **Indian rupee pricing (₹)** with Indian digit grouping; free shipping threshold of ₹10,000
