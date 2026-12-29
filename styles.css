@@ -744,6 +744,7 @@ body * {
 .orders__item-payment { margin-top: 4px; color: var(--muted); font-size: 13px; }
 .orders__item-total { font-family: var(--serif); font-size: 20px; font-weight: 500; color: var(--gamosa); }
 .orders__item-actions { display: grid; gap: 8px; }
+.orders__item-status { justify-self: start; margin: 0; padding: 4px 10px; border: 1px solid var(--gamosa); color: var(--gamosa-dark); background: var(--sand); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .orders__empty { font-size: 15px; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {

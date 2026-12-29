@@ -553,24 +553,32 @@
       return;
     }
 
-    if (!orders.some((order) => order.orderId === orderId)) {
+    const order = orders.find((savedOrder) => savedOrder.orderId === orderId);
+    if (!order) {
       showToast("This order was not found in your browser's history.");
       return;
     }
+    if (order.status === "cancelled") {
+      showToast("This order is already cancelled.");
+      return;
+    }
     if (!window.confirm(
-      "Remove order " + orderId + " from this browser's order history? This does not notify the store or cancel an order already shared on WhatsApp."
+      "Mark order " + orderId + " as cancelled in this browser? This does not notify the store or update an order shared on WhatsApp."
     )) return;
 
     try {
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders.filter((order) => order.orderId !== orderId)));
+      const updatedOrders = orders.map((savedOrder) => savedOrder.orderId === orderId
+        ? Object.assign({}, savedOrder, { status: "cancelled", cancelledAt: new Date().toISOString() })
+        : savedOrder);
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(updatedOrders));
     } catch (error) {
-      console.error("Could not remove the saved COD order.", error);
-      showToast("Could not remove this order from browser history. Please try again.");
+      console.error("Could not update the saved COD order status.", error);
+      showToast("Could not update this order. Please try again.");
       return;
     }
 
     renderOrders();
-    showToast("Order removed from this browser's history.");
+    showToast("Order marked as cancelled.");
   }
 
   function renderOrders() {
@@ -601,6 +609,7 @@
       const date = new Date(order.date);
       const orderDate = `${date.getDate()} ${date.toLocaleString('default', { month: 'short' })} ${date.getFullYear()}`;
       const payment = order.paymentMethod || 'Cash on Delivery';
+      const isCancelled = order.status === "cancelled";
       const firstItem = order.items[0];
       const product = firstItem && $$(".product").find((card) => card.dataset.name === firstItem.name);
       const image = (firstItem && firstItem.image) ||
@@ -617,6 +626,7 @@
             <span class="orders__item-order">Order #${order.orderId}</span>
             <span class="orders__item-date">${orderDate}</span>
           </div>
+          ${isCancelled ? '<p class="orders__item-status orders__item-status--cancelled" role="status">Cancelled</p>' : ''}
           <div class="orders__item-details">
             <p>${order.items.map((item) => `${item.name} (${item.size}) × ${item.qty}`).join(', ')}</p>
             <p class="orders__item-payment">Payment: ${payment}</p>
@@ -624,7 +634,7 @@
           <span class="orders__item-total">${formatPrice(order.total)}</span>
           <div class="orders__item-actions">
             <button class="btn btn--outline btn--full" type="button" data-order-action="buy-again" data-order-id="${escapeAttr(order.orderId)}">Buy Again</button>
-            <button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>
+            ${isCancelled ? '' : `<button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>`}
           </div>
         </div>
       `;
