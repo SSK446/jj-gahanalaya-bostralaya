@@ -706,7 +706,16 @@
                 }
               };
               finishRazorpayOrder(verifiedOrder);
-            }).catch((err) => setRazorpayError(err.message || "Payment verification failed. Please try again."));
+            }).catch((err) => {
+              const paymentId = response.razorpay_payment_id || "unavailable";
+              const razorpayOrderId = response.razorpay_order_id || order.order_id;
+              setRazorpayError(
+                "Razorpay returned a payment response, but our server could not verify it. " +
+                "Do not pay again until you check the Razorpay dashboard. " +
+                "Payment ID: " + paymentId + ". Razorpay Order ID: " + razorpayOrderId +
+                ". Details: " + (err.message || "Signature verification failed.")
+              );
+            });
           },
           modal: {
             ondismiss: function () {
