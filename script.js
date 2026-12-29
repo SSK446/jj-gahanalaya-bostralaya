@@ -9,11 +9,6 @@
   const WHATSAPP_NUMBER = "919864012345"; // Placeholder: replace with your WhatsApp number (country code, digits only)
   const STORE_NAME = "JJ Gahanalaya and Bostralaya";
 
-  // Razorpay (online payment) — order creation (/api/create-order) and
-  // signature verification (/api/verify-payment) run on the site backend.
-  // The publishable key id is fetched from /api/config; the secret never
-  // reaches the frontend.
-
   const inr = new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 0
   });
@@ -80,21 +75,6 @@
   const codWhatsappLink = $("#codWhatsappLink");
   const codContinueBtn = $("#codContinueBtn");
 
-  const razorpayCheckoutBtn = $("#razorpayCheckoutBtn");
-  const razorpayOverlay = $("#razorpayOverlay");
-  const razorpayModal = $("#razorpayModal");
-  const razorpayClose = $("#razorpayClose");
-  const razorpayFormView = $("#razorpayFormView");
-  const razorpaySuccessView = $("#razorpaySuccessView");
-  const razorpaySummary = $("#razorpaySummary");
-  const razorpayPayBtn = $("#razorpayPayBtn");
-  const razorpayBackBtn = $("#razorpayBackBtn");
-  const razorpayOrderId = $("#razorpayOrderId");
-  const razorpayOrderTotal = $("#razorpayOrderTotal");
-  const razorpayWhatsappLink = $("#razorpayWhatsappLink");
-  const razorpayContinueBtn = $("#razorpayContinueBtn");
-  const razorpayError = $("#razorpayError");
-
   let bag = loadBag();
   let currentProduct = null;
   let selectedSize = "";
@@ -102,7 +82,6 @@
   let lastOrder = null;
   let toastTimer;
   let lastFocus = null;
-  let razorpayPaid = false;
 
   /* ---------- Bag & order storage ---------- */
   function loadBag() {
@@ -266,7 +245,7 @@
   /* ---------- Layer management ---------- */
   function syncBodyScroll() {
     const anyOpen = !cartDrawer.hidden || !productModal.hidden || !sizeModal.hidden ||
-      !codModal.hidden || !razorpayModal.hidden || !mobileNav.hidden;
+      !codModal.hidden || !mobileNav.hidden;
     document.body.classList.toggle("no-scroll", anyOpen);
   }
 
@@ -511,23 +490,6 @@
     codContinueBtn.focus();
   }
 
-  /* ---------- Razorpay online payment ---------- */
-  function renderRazorpaySummary() {
-    const sub = subtotal();
-    const ship = shippingFor(sub);
-    razorpaySummary.innerHTML = bag.map((item) => `
-      <div class="cod-summary__row">
-        <span>${escapeHtml(item.name)} <small>(${escapeHtml(item.size)}) × ${item.qty}</small></span>
-        <span>${formatPrice(item.price * item.qty)}</span>
-      </div>
-    `).join("") + `
-      <div class="cod-summary__row"><span>Subtotal</span><span>${formatPrice(sub)}</span></div>
-      <div class="cod-summary__row"><span>Delivery</span><span>${ship === 0 ? "Free" : formatPrice(ship)}</span></div>
-      <div class="cod-summary__row cod-summary__total"><span>Payable online</span><span>${formatPrice(sub + ship)}</span></div>
-    `;
-    razorpayPayBtn.textContent = "Pay Online · " + formatPrice(sub + ship);
-  }
-
   function renderOrders() {
     const orders = JSON.parse(localStorage.getItem('jj_gahanalaya_orders_v1') || '[]');
     const ordersList = document.getElementById('ordersList');
@@ -577,160 +539,6 @@
         </div>
       `;
     }).join("");
-  }
-
-  function openRazorpayCheckout() {
-    if (bag.length === 0) {
-      showToast("Your bag is empty — add a piece first.");
-      return;
-    }
-    razorpayPaid = false;
-    hideRazorpayError();
-    closeCart();
-    closeDetail();
-    renderRazorpaySummary();
-    razorpayFormView.hidden = false;
-    razorpaySuccessView.hidden = true;
-    showLayer(razorpayModal, razorpayOverlay);
-    razorpayPayBtn.focus();
-  }
-
-  function closeRazorpay() {
-    hideLayer(razorpayModal, razorpayOverlay);
-  }
-
-  function finishRazorpayOrder(order) {
-    const message = whatsappUrl(bagMessage(null, order.paymentMethod));
-    saveOrder(order);
-    lastOrder = order;
-    bag = [];
-    saveBag();
-    renderBag();
-    razorpayPaid = true;
-    razorpayOrderId.textContent = order.orderId;
-    razorpayOrderTotal.textContent = formatPrice(order.total);
-    razorpayWhatsappLink.href = message;
-    razorpayFormView.hidden = true;
-    razorpaySuccessView.hidden = false;
-    showToast("Order placed via Razorpay — thank you!");
-  }
-
-  function setRazorpayError(message) {
-    razorpayError.textContent = message;
-    razorpayError.hidden = false;
-  }
-
-  function hideRazorpayError() {
-    razorpayError.hidden = true;
-    razorpayError.textContent = "";
-  }
-
-  function readPaymentResponse(response, fallbackMessage) {
-    return response.text().then((text) => {
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (err) {
-        if (response.status === 403) {
-          throw new Error("Payment API returned 403 Forbidden. Run the site with its Node backend and make sure /api requests reach it.");
-        }
-        throw new Error("Payment server returned an invalid response (HTTP " + response.status + ").");
-      }
-      if (!response.ok) {
-        throw new Error(data && data.error ? data.error : fallbackMessage);
-      }
-      return data;
-    });
-  }
-
-  function handleRazorpayPay() {
-    if (!window.Razorpay) {
-      setRazorpayError("Razorpay checkout could not load — check your internet connection.");
-      return;
-    }
-    if (bag.length === 0) {
-      closeRazorpay();
-      return;
-    }
-    const sub = subtotal();
-    const ship = shippingFor(sub);
-    const total = sub + ship;
-    const orderId = generateOrderId();
-    const amount = Math.round(total * 100);
-    hideRazorpayError();
-    fetch("/api/config")
-      .then((res) => readPaymentResponse(res, "Could not load Razorpay configuration."))
-      .then((cfg) => {
-        if (!cfg || !cfg.razorpayKeyId) throw new Error("Razorpay key id unavailable.");
-        return fetch("/api/create-order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: amount, currency: "INR", receipt: orderId })
-        }).then((res) => readPaymentResponse(res, "Could not create the payment order."))
-          .then((order) => ({ keyId: cfg.razorpayKeyId, order: order }));
-      })
-      .then(({ keyId, order }) => {
-        const rzp = new window.Razorpay({
-          key: keyId,
-          amount: order.amount,
-          currency: order.currency || "INR",
-          name: STORE_NAME,
-          description: "Order " + orderId,
-          order_id: order.order_id,
-          theme: { color: "#332C26" },
-          handler: function (response) {
-            const verifyPayload = {
-              order_id: response.razorpay_order_id,
-              payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature
-            };
-            fetch("/api/verify-payment", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(verifyPayload)
-            }).then((res) => readPaymentResponse(res, "Payment verification failed.")).then((data) => {
-              if (!data || data.verified !== true) throw new Error("Payment verification failed.");
-              const verifiedOrder = {
-                orderId: orderId,
-                date: new Date().toISOString(),
-                items: bag.map((item) => ({
-                  name: item.name, size: item.size, qty: item.qty, price: item.price
-                })),
-                subtotal: sub,
-                shipping: ship,
-                total: total,
-                paymentMethod: "Online · Razorpay",
-                payment: {
-                  razorpayPaymentId: response.razorpay_payment_id || "",
-                  razorpayOrderId: response.razorpay_order_id || ""
-                }
-              };
-              finishRazorpayOrder(verifiedOrder);
-            }).catch((err) => {
-              const paymentId = response.razorpay_payment_id || "unavailable";
-              const razorpayOrderId = response.razorpay_order_id || order.order_id;
-              setRazorpayError(
-                "Razorpay returned a payment response, but our server could not verify it. " +
-                "Do not pay again until you check the Razorpay dashboard. " +
-                "Payment ID: " + paymentId + ". Razorpay Order ID: " + razorpayOrderId +
-                ". Details: " + (err.message || "Signature verification failed.")
-              );
-            });
-          },
-          modal: {
-            ondismiss: function () {
-              if (!razorpayPaid) closeRazorpay();
-            }
-          }
-        });
-        rzp.on("payment.failed", function () {
-          setRazorpayError("Payment failed. Please try again.");
-        });
-        rzp.open();
-      })
-      .catch((err) => {
-        setRazorpayError(err.message || "Could not start the Razorpay checkout.");
-      });
   }
 
   /* ---------- Product filters ---------- */
@@ -808,13 +616,6 @@
 
   checkoutBtn.addEventListener("click", openCod);
 
-  razorpayCheckoutBtn.addEventListener("click", openRazorpayCheckout);
-  razorpayClose.addEventListener("click", closeRazorpay);
-  razorpayOverlay.addEventListener("click", closeRazorpay);
-  razorpayPayBtn.addEventListener("click", handleRazorpayPay);
-  razorpayBackBtn.addEventListener("click", closeRazorpay);
-  razorpayContinueBtn.addEventListener("click", closeRazorpay);
-
   codClose.addEventListener("click", closeCod);
   codOverlay.addEventListener("click", closeCod);
   codBackBtn.addEventListener("click", () => { closeCod(); openCart(); });
@@ -835,7 +636,6 @@
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (!codModal.hidden) closeCod();
-    else if (!razorpayModal.hidden) closeRazorpay();
     else if (!sizeModal.hidden) closeSizeGuide();
     else if (!productModal.hidden) closeDetail();
     else if (!cartDrawer.hidden) closeCart();

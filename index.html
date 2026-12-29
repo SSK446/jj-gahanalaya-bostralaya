@@ -11,7 +11,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Jost:wght@500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -569,9 +568,8 @@
         <span>Subtotal</span>
         <strong id="cartSubtotal">₹0</strong>
       </div>
-      <p class="cart-drawer__tax">Pay Cash on Delivery at your doorstep, or pay online with Razorpay.</p>
+      <p class="cart-drawer__tax">Pay in cash when your order arrives.</p>
       <button class="btn btn--primary btn--full" id="checkoutBtn" type="button">Cash on Delivery Checkout</button>
-      <button class="btn btn--outline btn--full" id="razorpayCheckoutBtn" type="button">Pay Online (Razorpay)</button>
       <a class="btn btn--whatsapp btn--full" id="cartWhatsapp" href="https://wa.me/919864012345" target="_blank" rel="noopener noreferrer">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm5.8 14.1c-.2.6-1.4 1.2-1.9 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.4-5.1-4.6-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.2-.3.5-.4.7-.4h.5c.2 0 .4 0 .6.4l.8 1.9c.1.2.1.4 0 .6l-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2 1.3 2.3 1.5.3.1.5.1.6-.1l.8-.9c.2-.3.4-.2.6-.1l1.9.9c.2.1.4.1.5.2.1.2.1.7-.1 1.3Z"/></svg>
         Order on WhatsApp
@@ -637,37 +635,6 @@
         Send order details on WhatsApp
       </a>
       <button class="btn btn--outline btn--full" id="codContinueBtn" type="button">Continue shopping</button>
-    </div>
-  </div>
-
-  <!-- Razorpay online payment modal -->
-  <div class="modal-overlay" id="razorpayOverlay" hidden></div>
-  <div class="cod-modal" id="razorpayModal" role="dialog" aria-modal="true" aria-labelledby="razorpayTitle" hidden>
-    <button class="icon-btn cod-modal__close" id="razorpayClose" aria-label="Close payment">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path d="M5 5l14 14M19 5l-14 14" stroke-linecap="round" />
-      </svg>
-    </button>
-
-    <div id="razorpayFormView">
-      <p class="eyebrow">Pay Online</p>
-      <h2 id="razorpayTitle">Checkout with Razorpay</h2>
-      <p class="cod-modal__intro">Pay securely online via Razorpay (UPI, cards, net banking). The order is confirmed once payment is received.</p>
-      <div class="cod-summary" id="razorpaySummary"></div>
-      <p class="cod-form__error" id="razorpayError" role="alert" hidden></p>
-      <button class="btn btn--primary btn--full" id="razorpayPayBtn" type="button">Pay Online</button>
-      <button class="btn btn--text cod-form__back" id="razorpayBackBtn" type="button">← Back to bag</button>
-    </div>
-
-    <div class="cod-success" id="razorpaySuccessView" hidden>
-      <div class="cod-success__icon" aria-hidden="true">✓</div>
-      <p class="eyebrow">Payment received</p>
-      <h2>Thank you for your order!</h2>
-      <p>Your order <strong id="razorpayOrderId"></strong> for <strong id="razorpayOrderTotal"></strong> is placed via <strong>Razorpay</strong>. A payment receipt has been sent to your WhatsApp.</p>
-      <a class="btn btn--whatsapp btn--full" id="razorpayWhatsappLink" href="#" target="_blank" rel="noopener noreferrer">
-        Send order details on WhatsApp
-      </a>
-      <button class="btn btn--outline btn--full" id="razorpayContinueBtn" type="button">Continue shopping</button>
     </div>
   </div>
 
