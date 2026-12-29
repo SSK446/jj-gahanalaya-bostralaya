@@ -4,7 +4,7 @@
 
 GitHub: https://github.com/SSK446/jj-gahanalaya-bostralaya
 
-A responsive, single-page boutique website for Assamese **Mekhela Sador** and traditional **Assamese gahana (jewellery)**, with a warm, artisanal look inspired by muga silk and the gamosa.
+A responsive, single-page boutique website for Assamese **Mekhela Sador** and traditional **Assamese gohona (jewellery)**, with a warm, artisanal look inspired by muga silk and the gamosa.
 
 ## What's included
 - Editorial hero, craft values, filterable collection (All / Mekhela Sador / Assamese Gohona / New Arrivals), "Our Craft" story, Bihu lookbook, boutique visit details, a greeting from the boutique, and footer
@@ -27,9 +27,9 @@ Each photo was reverse-image-matched with Google Lens and priced against live li
 | 2 | Toss Muga Cotton Kesa Pat Mekhela Sador (crimson paari) | ₹3,800 | Handmade mix-toss sets ₹3,250–₹3,800 |
 | 3 | Nuni Silk & Cotton Toss Mekhela Sador (assorted paari) | ₹4,450 | Artexdirect handloom nuni silk & cotton ₹4,450 |
 | 4 | White & Blue AC Cotton Mekhela Sador | ₹1,799 | Koina mercerised handloom ₹1,799; Amazon ₹1,199–₹1,899 |
-| 5 | Lokaparo Gahana Set (Red Green Golden, kesa xun) | ₹18,000 | Zangfai ZNGRNG0012 ₹18,000 (pure silver + 24K gold foil) |
+| 5 | Lokaparo Gohona Set (Red Green Golden, kesa xun) | ₹18,000 | Zangfai ZNGRNG0012 ₹18,000 (pure silver + 24K gold foil) |
 | 6 | Hilikha Muthi Kharu / Gam Kharu Pair (kesa xun) | ₹12,500 | AssamVIlla AJBA3011175 ₹12,500 (pure silver + gold polish) |
-| 7 | Red Meenakari Junbiri Gahana Set (gold-plated copper) | ₹2,240 | Koina JBAC ₹2,240 (copper base, gold plated) |
+| 7 | Red Meenakari Junbiri Gohona Set (gold-plated copper) | ₹2,240 | Koina JBAC ₹2,240 (copper base, gold plated) |
 
 **Material note:** the kesa xun (silver base + 24K gold foil) and copper-base finishes were inferred from exact visual matches. Confirm the actual metal with your supplier before selling; copper/brass versions of the same designs sell for ₹400–₹2,500 while pure silver–base gold-foil versions sell for ₹8,500–₹18,000+.
 

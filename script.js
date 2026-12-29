@@ -151,7 +151,7 @@
       const payMethod = (lastOrder && lastOrder.paymentMethod) || "Cash on Delivery";
       message = bagMessage(null, payMethod);
     } else {
-      message = "Hello " + STORE_NAME + "! I would like to enquire about your Mekhela Sador and Assamese gahana.";
+      message = "Hello " + STORE_NAME + "! I would like to enquire about your Mekhela Sador and Assamese gohona.";
     }
     const url = whatsappUrl(message);
     whatsappFloat.href = url;
@@ -591,9 +591,9 @@
       'Toss Muga Cotton Kesa Pat Mekhela Sador': 'images/toss-muga-mekhela.jpg',
       'Nuni Silk & Cotton Toss Mekhela Sador': 'images/toss-collection.jpg',
       'White & Blue AC Cotton Mekhela Sador': 'images/ac-cotton-mekhela.jpg',
-      'Lokaparo Gahana Set (Red Green Golden)': 'images/lokaparo-set.jpg',
+      'Lokaparo Gohona Set (Red Green Golden)': 'images/lokaparo-set.jpg',
       'Hilikha Muthi Kharu / Gam Kharu Pair': 'images/muthi-kharu.jpg',
-      'Red Meenakari Junbiri Gahana Set': 'images/junbiri-set.jpg'
+      'Red Meenakari Junbiri Gohona Set': 'images/junbiri-set.jpg'
     };
 
     if (orders.length === 0) {
