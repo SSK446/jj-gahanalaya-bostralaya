@@ -841,6 +841,7 @@
     const orderId = generateOrderId();
     const orderedItemsSnapshot = bag.map((item) => Object.assign({}, item));
     const orderPayload = {
+      orderId,
       items: bag.map((item) => ({ id: item.id, size: item.size, qty: item.qty })),
       customer
     };

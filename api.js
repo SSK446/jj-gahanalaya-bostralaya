@@ -401,14 +401,29 @@ function normalizeIndianPhone(raw) {
 }
 
 
+function istDateStamp(offsetDays) {
+  const shifted = new Date(Date.now() + (5.5 * 60 + (offsetDays || 0) * 24 * 60) * 60 * 1000);
+  return shifted.toISOString().slice(0, 10).replace(/-/g, "");
+}
+
 function generateOrderId() {
-  const d = new Date();
-  const date = "" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+  const date = istDateStamp(0);
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.randomBytes(6);
   let suffix = "";
   for (let i = 0; i < bytes.length; i++) suffix += alphabet[bytes[i] % alphabet.length];
   return "JJ-" + date + "-" + suffix;
+}
+
+// Client proposes an ID so the WhatsApp message opened immediately on click matches the dashboard row.
+// Accept it ONLY if it uses the exact shop format and a plausible current date (±1 day around IST covers
+// every timezone on Earth). Anything else (e.g. JJ-20990101-ATTACK) is replaced by a fresh server ID.
+// Collisions never overwrite rows (23505 retry below uses a fresh server-generated ID).
+function isValidClientOrderId(value) {
+  const match = /^JJ-(\d{8})-[A-Z2-9]{6}$/.exec(String(value || ""));
+  if (!match) return false;
+  const allowedDates = [istDateStamp(-1), istDateStamp(0), istDateStamp(1)];
+  return allowedDates.includes(match[1]);
 }
 
 function validateOrderPayload(body) {
@@ -514,8 +529,8 @@ async function handleCreateOrder(req, res) {
     sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Several orders were already placed for this mobile number. Please message us on WhatsApp to place another order." }, { "Retry-After": "3600" });
     return;
   }
-  // Order IDs are always generated on the server — never trust a client-supplied primary key.
-  let orderId = generateOrderId();
+  const requestedOrderId = cleanText(body.orderId, 40).toUpperCase();
+  let orderId = isValidClientOrderId(requestedOrderId) ? requestedOrderId : generateOrderId();
 
   const authUser = await verifyUserToken(req);
   const verifiedEmail = authUser && authUser.email_confirmed_at && authUser.email
