@@ -702,9 +702,10 @@
           <label for="codPhone">Mobile number *</label>
           <input id="codPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number" required />
         </div>
-        <div class="cod-form__row">
-          <label for="codEmail">Email <span class="label-optional">(optional — to sync orders across devices)</span></label>
-          <input id="codEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" />
+        <div class="cod-form__row cod-email-field" id="codEmailField">
+          <label for="codEmail">Email <span class="label-optional">(recommended — for tracking on any device)</span></label>
+          <input id="codEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="codEmailHint" />
+          <p class="cod-email-hint" id="codEmailHint">Add your email to view and track this order from any other phone or computer — no password needed, just a one-time email code.</p>
         </div>
         <div class="cod-form__row">
           <label for="codAddress">Street address *</label>
@@ -745,6 +746,11 @@
         <p>Total (pay on delivery): <strong id="codOrderTotal" class="cod-success__amount"></strong></p>
       </div>
       <p class="cod-modal__intro" id="codOrderStorageMessage"></p>
+      <div class="cod-track-card" id="codTrackCard" hidden>
+        <p class="cod-track-card__title" id="codTrackTitle"></p>
+        <p class="cod-track-card__text" id="codTrackText"></p>
+        <button class="btn btn--outline btn--full" id="codTrackSignInBtn" type="button" hidden></button>
+      </div>
       <a class="btn btn--whatsapp btn--full" id="codWhatsappLink" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
         Open order in WhatsApp
       </a>

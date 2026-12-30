@@ -130,6 +130,12 @@
   const codWhatsappLink = $("#codWhatsappLink");
   const codContinueBtn = $("#codContinueBtn");
   const codEmailInput = $("#codEmail");
+  const codEmailField = $("#codEmailField");
+  const codEmailHint = $("#codEmailHint");
+  const codTrackCard = $("#codTrackCard");
+  const codTrackTitle = $("#codTrackTitle");
+  const codTrackText = $("#codTrackText");
+  const codTrackSignInBtn = $("#codTrackSignInBtn");
   const codSaveDetails = $("#codSaveDetails");
 
   const modalSiblings = [header, $("main"), $(".footer"), whatsappFloat].filter(Boolean);
@@ -674,21 +680,66 @@
     }
   }
 
+  function getVerifiedEmail() {
+    return authSession && authSession.user && authSession.user.email
+      ? String(authSession.user.email).trim().toLowerCase()
+      : "";
+  }
+
+  function updateCodEmailHint() {
+    if (!codEmailHint || !codEmailField) return;
+    const verifiedEmail = getVerifiedEmail();
+    const currentEmail = codEmailInput.value.trim().toLowerCase();
+    const usingVerified = Boolean(verifiedEmail && currentEmail === verifiedEmail);
+    codEmailField.classList.toggle("cod-email-field--verified", usingVerified);
+    codEmailHint.textContent = usingVerified
+      ? "Using your verified email — this order will sync automatically whenever you sign in with that email on any device."
+      : verifiedEmail
+        ? "Tip: use your verified email (" + verifiedEmail + ") to keep all your orders together on any device."
+        : "Add your email to view and track this order from any other phone or computer — no password needed, just a one-time email code.";
+  }
+
   function prefillCodForm() {
     const saved = readSavedProfile();
+    const verifiedEmail = getVerifiedEmail();
     if (saved) {
       $("#codName").value = saved.name || "";
       $("#codPhone").value = saved.phone || "";
       $("#codAddress").value = saved.address || "";
       $("#codCity").value = saved.city || "";
       $("#codPincode").value = saved.pincode || "";
-      codEmailInput.value = saved.email || "";
+      codEmailInput.value = verifiedEmail || saved.email || "";
       codSaveDetails.checked = true;
     } else {
       codForm.reset();
       codSaveDetails.checked = false;
-      const knownEmail = (authSession && authSession.user && authSession.user.email) || customerEmail.value.trim();
+      const knownEmail = verifiedEmail || customerEmail.value.trim();
       if (knownEmail) codEmailInput.value = knownEmail;
+    }
+    updateCodEmailHint();
+  }
+
+  function renderCodTrackCard(order) {
+    if (!codTrackCard) return;
+    const email = order && order.customerEmail ? String(order.customerEmail).trim() : "";
+    const verifiedEmail = getVerifiedEmail();
+    codTrackCard.hidden = false;
+    if (verifiedEmail) {
+      codTrackTitle.textContent = "Synced to your verified email";
+      codTrackText.textContent = "This order is linked to " + verifiedEmail + ". Verify that email in the Orders section on any other phone or computer to see its latest status.";
+      codTrackSignInBtn.hidden = false;
+      codTrackSignInBtn.textContent = "View my orders";
+      codTrackSignInBtn.dataset.mode = "view";
+    } else if (email) {
+      codTrackTitle.textContent = "View this order on other devices";
+      codTrackText.textContent = "We linked this order to " + email + ". On any other phone or computer, open Orders and verify that email with a one-time code — or sign in with it right now below.";
+      codTrackSignInBtn.hidden = false;
+      codTrackSignInBtn.textContent = "Sign in with this email to track";
+      codTrackSignInBtn.dataset.mode = "signin";
+    } else {
+      codTrackTitle.textContent = "Saved on this device only";
+      codTrackText.textContent = "You didn't add an email at checkout, so this order appears in this browser's Orders section. Next time, add your email at checkout to track it from any phone or computer.";
+      codTrackSignInBtn.hidden = true;
     }
   }
 
@@ -869,6 +920,7 @@
       codOrderStorageMessage.textContent = savedToStore
         ? "Your order is also saved in our boutique dashboard. Please make sure you pressed Send in WhatsApp so we confirm it with you right away."
         : "Your order is saved in this browser's Orders section. Make sure you press Send on the WhatsApp message so our boutique receives and confirms it.";
+      renderCodTrackCard(order);
 
       bag = [];
       saveBag();
@@ -1163,6 +1215,10 @@
       sendCustomerOtpBtn.textContent = "Send code";
       setCustomerAuthMessage("Enter your email to receive a one-time sign-in code.", false);
     }
+    if (signedIn && codEmailInput && !codEmailInput.value.trim()) {
+      codEmailInput.value = getVerifiedEmail();
+    }
+    updateCodEmailHint();
     renderOrders();
   }
 
@@ -1603,6 +1659,25 @@
     sendCustomerOtpBtn.disabled = !customerAuthReady;
   });
   customerSignOutBtn.addEventListener("click", signOutCustomer);
+  codEmailInput.addEventListener("input", updateCodEmailHint);
+  if (codTrackSignInBtn) {
+    codTrackSignInBtn.addEventListener("click", () => {
+      const email = lastOrder && lastOrder.customerEmail ? String(lastOrder.customerEmail).trim() : "";
+      const mode = codTrackSignInBtn.dataset.mode;
+      closeCod();
+      if (mode === "signin" && email && !authSession) {
+        customerEmail.value = email;
+        customerEmail.dispatchEvent(new Event("input", { bubbles: true }));
+        customerOtpRow.hidden = true;
+        customerOtp.value = "";
+      }
+      const ordersSection = document.getElementById("orders");
+      if (ordersSection) ordersSection.scrollIntoView({ behavior: "smooth" });
+      if (mode === "signin" && email && !authSession) {
+        setTimeout(() => { if (!authSession) customerEmail.focus({ preventScroll: true }); }, 450);
+      }
+    });
+  }
   if (refreshCustomerOrdersBtn) {
     refreshCustomerOrdersBtn.addEventListener("click", async () => {
       refreshCustomerOrdersBtn.disabled = true;

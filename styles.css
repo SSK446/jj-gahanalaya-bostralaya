@@ -637,6 +637,14 @@ h1 em, h2 em { font-style: italic; color: var(--gamosa); }
 .cod-form__error { color: var(--gamosa); font-size: 13px; }
 .cod-form__back { justify-self: center; margin-top: 4px; }
 .label-optional { text-transform: none; letter-spacing: 0.02em; font-weight: 400; color: var(--muted); }
+.cod-email-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.cod-email-field--verified input { border-color: var(--gamosa); background: var(--cream); }
+.cod-email-field--verified .cod-email-hint { color: var(--gamosa); font-weight: 500; }
+.cod-track-card { background: var(--cream); border: 1px solid var(--line); padding: 14px 16px; margin-bottom: 16px; text-align: left; display: grid; gap: 8px; }
+.cod-track-card [hidden] { display: none !important; }
+.cod-track-card__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--gamosa); }
+.cod-track-card__text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-soft); }
+.cod-track-card .btn { margin-top: 4px; }
 .cod-form__check { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-soft); cursor: pointer; }
 .cod-form__check input { width: auto; flex: none; }
 .cod-form__hint { font-size: 12px; color: var(--muted); text-align: center; margin: -4px 0 0; }
