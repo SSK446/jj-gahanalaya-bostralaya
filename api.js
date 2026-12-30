@@ -39,6 +39,10 @@ function loadDotEnv() {
 }
 loadDotEnv();
 
+function getCanonicalOrigin() {
+  return String(process.env.SITE_URL || "https://jj-gahanalaya-bostralaya.onrender.com").trim().replace(/\/+$/, "");
+}
+
 /* ---------------- Environment helpers ---------------- */
 function getSupabaseUrl() {
   return String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
@@ -876,13 +880,13 @@ function handleStatic(req, res, rawPathname) {
   }
 
   if (pathname === "/robots.txt") {
-    const origin = "https://" + String(req.headers["x-forwarded-host"] || req.headers.host || "localhost").split(",")[0].trim();
+    const origin = getCanonicalOrigin();
     sendText(req, res, 200, "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: " + origin + "/sitemap.xml\n", "text/plain; charset=utf-8");
     return;
   }
 
   if (pathname === "/sitemap.xml") {
-    const origin = "https://" + String(req.headers["x-forwarded-host"] || req.headers.host || "localhost").split(",")[0].trim();
+    const origin = getCanonicalOrigin();
     const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + origin + '/</loc></url></urlset>\n';
     sendText(req, res, 200, xml, "application/xml; charset=utf-8");
     return;
