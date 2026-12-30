@@ -191,8 +191,17 @@ function normalizeIp(value) {
 }
 
 function getClientIp(req) {
-  // Render's edge proxy appends the real client IP at the END of X-Forwarded-For.
-  // Attacker-supplied X-Forwarded-For entries sit to the LEFT, so only trust the rightmost valid IP.
+  const socketIp = normalizeIp(req.socket && req.socket.remoteAddress);
+  // Render fronts every app with Cloudflare, and Render's local router forwards to the app from loopback.
+  // Cloudflare OVERWRITES cf-connecting-ip with the real client TCP peer IP (verified live: spoofed
+  // X-Forwarded-For entries never change cf-connecting-ip). Only trust it from a loopback proxy peer
+  // so direct non-Cloudflare deployments cannot spoof this header.
+  if (socketIp === "127.0.0.1" || socketIp === "::1") {
+    const cfIp = normalizeIp(req.headers["cf-connecting-ip"]);
+    if (cfIp) return cfIp;
+  }
+  // Fallback for non-Cloudflare deployments: use the rightmost XFF entry (closest to the proxy)
+  // rather than attacker-controlled leftmost entries, or the direct socket peer.
   const forwarded = String(req.headers["x-forwarded-for"] || "");
   if (forwarded) {
     const parts = forwarded.split(",");
@@ -201,7 +210,7 @@ function getClientIp(req) {
       if (candidate) return candidate;
     }
   }
-  return normalizeIp(req.socket && req.socket.remoteAddress) || "unknown";
+  return socketIp || "unknown";
 }
 
 function isRateLimited(key, limit, windowMs) {
@@ -551,17 +560,7 @@ function handleHealth(req, res) {
     ok: true,
     dbConfigured: isDbConfigured(),
     customerAuthConfigured: Boolean(getSupabaseUrl() && getSupabaseAnonKey()),
-    adminConfigured: Boolean(getAdminPassword()),
-    _diag: {
-      xff: req.headers["x-forwarded-for"] || null,
-      cfConnectingIp: req.headers["cf-connecting-ip"] || null,
-      xRealIp: req.headers["x-real-ip"] || null,
-      trueClientIp: req.headers["true-client-ip"] || null,
-      forwarded: req.headers["forwarded"] || null,
-      hasCfRay: Boolean(req.headers["cf-ray"]),
-      ipHeaderNames: Object.keys(req.headers).filter((k) => k.startsWith("x-") || k === "forwarded" || k.includes("ip")),
-      socketIp: req.socket && req.socket.remoteAddress
-    }
+    adminConfigured: Boolean(getAdminPassword())
   });
 }
 
