@@ -1360,9 +1360,13 @@
     } catch (error) {
       console.error("Could not send OTP.", error);
       const msg = error && error.message ? error.message : "";
-      if ((error && error.status === 429) || /rate limit|too many/i.test(msg)) {
-        setCustomerAuthMessage("Too many codes requested recently. Please wait a few minutes before trying again — or check your inbox/spam for an email already sent to you.", true);
-        startOtpCooldown(60);
+      if ((error && error.status === 429) || /rate limit|too many|security purposes/i.test(msg)) {
+        const secMatch = msg.match(/after\s+(\d+)\s+seconds?/i);
+        const waitSecs = secMatch ? Math.max(5, Math.min(3600, Number(secMatch[1]))) : 60;
+        otpSentForEmail = email;
+        customerOtpRow.hidden = false;
+        setCustomerAuthMessage("A code was already emailed to " + email + " moments ago — check your inbox/spam and enter that code below. You can request a new one in " + waitSecs + " seconds.", false);
+        startOtpCooldown(waitSecs);
       } else {
         setCustomerAuthMessage(msg || "Could not send a code. Please try again shortly.", true);
         sendCustomerOtpBtn.disabled = !customerAuthReady;
