@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="JJ Gahanalaya and Bostralaya — handwoven Assamese Mekhela Sador and traditional Assamese gohona from Sarthebari, Assam. Cash on Delivery and WhatsApp ordering." />
-  <meta name="theme-color" content="#FBF8F1" />
+  <meta name="theme-color" content="#FAF7F2" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://jj-gahanalaya-bostralaya.onrender.com/" />
   <meta property="og:type" content="website" />
@@ -15,12 +15,12 @@
   <meta property="og:image" content="https://jj-gahanalaya-bostralaya.onrender.com/images/hero.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <title>JJ Gahanalaya and Bostralaya — Mekhela Sador &amp; Assamese Gohona</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23A64B3C'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='%23FBF8F1'%3EJJ%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23A64B3C'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='%23FBF8F1'%3EJJ%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Jost:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@400;500;600&family=Noto+Serif+Bengali:wght@500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <script type="application/ld+json">
+<script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "ClothingStore",
@@ -46,28 +46,35 @@
 
   <!-- Announcement bar -->
   <div class="announcement" role="note">
-    <span>Free shipping across India on orders over <span data-shipping-threshold>₹10,000</span></span>
-    <span class="announcement__dot" aria-hidden="true">·</span>
-    <span>Handwoven &amp; handcrafted in Assam</span>
+    <div class="announcement__inner">
+      <span class="announcement__place">Natun Bazar, Sarthebari · Barpeta, Assam</span>
+      <div class="announcement__right">
+        <span>Free shipping across India over <span data-shipping-threshold>₹10,000</span></span>
+        <span class="announcement__sep" aria-hidden="true">·</span>
+        <a href="tel:+919394165327" data-store-phone>+91 93941 65327</a>
+        <span class="announcement__sep" aria-hidden="true">·</span>
+        <a href="https://wa.me/919394165327" data-store-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp us</a>
+      </div>
+    </div>
   </div>
-  <div class="gamosa-stripe" aria-hidden="true"></div>
 
   <!-- Header -->
   <header class="site-header" id="top">
-    <div class="container header__inner">
-      <button class="icon-btn menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <path d="M3 7h18M3 12h18M3 17h18" stroke-linecap="round" />
-        </svg>
-      </button>
-
-      <nav class="nav" aria-label="Main navigation">
-        <a href="#collection">Shop</a>
-        <a href="#story">Our Craft</a>
-        <a href="#lookbook">Lookbook</a>
-        <a href="#visit">Visit Us</a>
-        <a href="#orders">Orders</a>
-      </nav>
+    <div class="header__inner">
+      <div class="header__left">
+        <button class="icon-btn menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M3 7h18M3 12h18M3 17h18" stroke-linecap="round" />
+          </svg>
+        </button>
+        <nav class="nav" aria-label="Main navigation">
+          <a href="#collection">Bostralaya</a>
+          <a href="#gahanalaya">Gahanalaya</a>
+          <a href="#story">Our Craft</a>
+          <a href="#visit">Visit Us</a>
+          <a href="#orders">Orders</a>
+        </nav>
+      </div>
 
       <a class="brand" href="#top" aria-label="JJ Gahanalaya and Bostralaya, home">
         <span class="brand__name">JJ Gahanalaya</span>
@@ -75,7 +82,7 @@
       </a>
 
       <div class="header__actions">
-        <a class="header__link" href="#visit">Find us</a>
+        <a class="header__link" href="#ghCollection">Gohona House</a>
         <button class="icon-btn cart-toggle" id="cartToggle" type="button" aria-label="Open shopping bag" aria-expanded="false" aria-controls="cartDrawer">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M5 8h14l-1 12H6L5 8Z" stroke-linejoin="round" />
@@ -90,86 +97,208 @@
   <!-- Mobile navigation -->
   <div class="mobile-nav" id="mobileNav" hidden>
     <nav aria-label="Mobile navigation">
-      <a href="#collection">Shop the Collection</a>
+      <a href="#collection">Bostralaya — Mekhela Sador</a>
+      <a href="#gahanalaya">Gahanalaya — Assamese Gohona</a>
       <a href="#story">Our Craft</a>
       <a href="#lookbook">Lookbook</a>
       <a href="#visit">Visit the Boutique</a>
       <a href="#boutique-notes">Boutique Updates</a>
-      <a href="#orders">Orders</a>
+      <a href="#orders">Your Orders</a>
     </nav>
-    <p class="mobile-nav__note">Mekhela Sador &amp; Assamese Gohona<br />Sarthebari, Barpeta, Assam</p>
+    <p class="mobile-nav__note">Mekhela Sador &amp; Assamese Gohona<br />Natun Bazar, Sarthebari, Barpeta, Assam</p>
   </div>
 
   <main id="main">
-    <!-- Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__copy">
-        <div class="hero__copy-inner reveal">
-          <p class="eyebrow">Muga Silk &amp; Heritage Gohona</p>
-          <h1 id="hero-title">Woven in Assam, <em>worn with pride</em></h1>
-          <p class="hero__lead">
-            Handloom Mekhela Sador in golden muga tones and pure silk blends, paired with traditional
-            Assamese ornaments — curated by our boutique in Sarthebari, Barpeta.
-          </p>
-          <div class="hero__actions">
-            <a class="btn btn--primary" href="#collection">Explore the Collection</a>
-            <a class="btn btn--text" href="#story">Our Craft <span aria-hidden="true">→</span></a>
+    <!-- Chapter I: Bostralaya — Verrel boutique rail hero -->
+    <section class="hero v-hero" id="bostralaya" aria-labelledby="hero-title">
+      <div class="v-hero__head">
+        <p class="v-eyebrow"><span>JJ Bostralaya</span><i aria-hidden="true"></i><span>Mekhela Sador · Handloom Edit</span><i aria-hidden="true"></i><span>Sarthebari, Assam</span></p>
+        <h1 class="v-title" id="hero-title"><span class="w w1">Woven</span> <span class="w w2">in</span> <span class="w w3">Assam,</span> <em class="w w4">worn with pride</em></h1>
+        <p class="v-lead">Handloom Mekhela Sador in muga, toss, cotton &amp; eri silk, with heritage gohona — on our boutique rail.</p>
+      </div>
+
+      <div class="rail-zone" id="zone" aria-label="Boutique rail — drag sideways to browse pieces">
+        <svg class="rail-svg" id="railSvg" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#E9DCBC" />
+              <stop offset="0.5" stop-color="#C2A877" />
+              <stop offset="1" stop-color="#7F6743" />
+            </linearGradient>
+          </defs>
+          <path id="railShadow" fill="none" stroke="rgba(70,52,34,0.12)" stroke-linecap="round" />
+          <path id="railMain" fill="none" stroke="url(#gold)" stroke-linecap="round" />
+          <path id="railHi" fill="none" stroke="rgba(255,252,244,0.7)" stroke-linecap="round" />
+        </svg>
+        <div class="rail-items" id="railItems">
+        <div class="g" data-product-id="jj-ms-mising" data-tilt="-7">
+          <div class="drop">
+            <div class="sway">
+              <div class="shadow" aria-hidden="true"></div>
+              <div class="lift">
+                <svg class="hanger-wire" viewBox="0 0 160 76" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M73 34V20a7 7 0 0 1 14 0v2" stroke="#7D6642" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M80 34 6 56h148L80 34Z" stroke="#B3935A" stroke-width="2.6" stroke-linejoin="round" />
+                  <path d="M12 55.2h136" stroke="#E5D2A6" stroke-width="1" stroke-linecap="round" opacity="0.8" />
+                </svg>
+                <div class="face garment">
+                  <img src="images/mising-mekhela.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" />
+                </div>
+                <span class="tag" aria-hidden="true">₹9,000</span>
+              </div>
+            </div>
           </div>
-          <p class="assamese hero__assamese" lang="as">মেখেলা চাদৰ · অসমীয়া গহনা</p>
-          <div class="hero__meta">
-            <span>JJ Gahanalaya &amp; Bostralaya</span>
-            <span aria-hidden="true">·</span>
-            <span>Sarthebari, Barpeta, Assam</span>
-            <span aria-hidden="true">·</span>
-            <span>Cash on Delivery</span>
+          <button class="hit" type="button" aria-label="View Padmini Cotton × Eri Silk Mising Mekhela Sador — ₹9,000"></button>
+        </div>
+        <div class="g" data-product-id="jj-gh-lokaparo" data-tilt="5">
+          <div class="drop">
+            <div class="sway">
+              <div class="shadow" aria-hidden="true"></div>
+              <div class="lift">
+                <svg class="hanger-wire" viewBox="0 0 160 76" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M73 34V20a7 7 0 0 1 14 0v2" stroke="#7D6642" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M80 34 6 56h148L80 34Z" stroke="#B3935A" stroke-width="2.6" stroke-linejoin="round" />
+                  <path d="M12 55.2h136" stroke="#E5D2A6" stroke-width="1" stroke-linecap="round" opacity="0.8" />
+                </svg>
+                <div class="face garment">
+                  <img src="images/lokaparo-set.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" />
+                </div>
+                <span class="tag" aria-hidden="true">₹18,000</span>
+              </div>
+            </div>
           </div>
+          <button class="hit" type="button" aria-label="View Lokaparo Gohona Set (Red Green Golden) — ₹18,000"></button>
+        </div>
+        <div class="g" data-product-id="jj-ms-toss-muga" data-tilt="-4">
+          <div class="drop">
+            <div class="sway">
+              <div class="shadow" aria-hidden="true"></div>
+              <div class="lift">
+                <svg class="hanger-wire" viewBox="0 0 160 76" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M73 34V20a7 7 0 0 1 14 0v2" stroke="#7D6642" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M80 34 6 56h148L80 34Z" stroke="#B3935A" stroke-width="2.6" stroke-linejoin="round" />
+                  <path d="M12 55.2h136" stroke="#E5D2A6" stroke-width="1" stroke-linecap="round" opacity="0.8" />
+                </svg>
+                <div class="face garment">
+                  <img src="images/toss-muga-mekhela.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" />
+                </div>
+                <span class="tag" aria-hidden="true">₹3,800</span>
+              </div>
+            </div>
+          </div>
+          <button class="hit" type="button" aria-label="View Toss Muga Cotton Kesa Pat Mekhela Sador — ₹3,800"></button>
+        </div>
+        <div class="g" data-product-id="jj-gh-junbiri" data-tilt="8">
+          <div class="drop">
+            <div class="sway">
+              <div class="shadow" aria-hidden="true"></div>
+              <div class="lift">
+                <svg class="hanger-wire" viewBox="0 0 160 76" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M73 34V20a7 7 0 0 1 14 0v2" stroke="#7D6642" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M80 34 6 56h148L80 34Z" stroke="#B3935A" stroke-width="2.6" stroke-linejoin="round" />
+                  <path d="M12 55.2h136" stroke="#E5D2A6" stroke-width="1" stroke-linecap="round" opacity="0.8" />
+                </svg>
+                <div class="face garment">
+                  <img src="images/junbiri-set.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" />
+                </div>
+                <span class="tag" aria-hidden="true">₹2,240</span>
+              </div>
+            </div>
+          </div>
+          <button class="hit" type="button" aria-label="View Red Meenakari Junbiri Gohona Set — ₹2,240"></button>
+        </div>
+        <div class="g" data-product-id="jj-ms-collection" data-tilt="-6">
+          <div class="drop">
+            <div class="sway">
+              <div class="shadow" aria-hidden="true"></div>
+              <div class="lift">
+                <svg class="hanger-wire" viewBox="0 0 160 76" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M73 34V20a7 7 0 0 1 14 0v2" stroke="#7D6642" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M80 34 6 56h148L80 34Z" stroke="#B3935A" stroke-width="2.6" stroke-linejoin="round" />
+                  <path d="M12 55.2h136" stroke="#E5D2A6" stroke-width="1" stroke-linecap="round" opacity="0.8" />
+                </svg>
+                <div class="face garment">
+                  <img src="images/toss-collection.jpg" alt="" fetchpriority="auto" decoding="async" draggable="false" />
+                </div>
+                <span class="tag" aria-hidden="true">₹4,450</span>
+              </div>
+            </div>
+          </div>
+          <button class="hit" type="button" aria-label="View Nuni Silk &amp; Cotton Toss Mekhela Sador — ₹4,450"></button>
+        </div>
+        <div class="g" data-product-id="jj-gh-muthi-kharu" data-tilt="6">
+          <div class="drop">
+            <div class="sway">
+              <div class="shadow" aria-hidden="true"></div>
+              <div class="lift">
+                <svg class="hanger-wire" viewBox="0 0 160 76" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M73 34V20a7 7 0 0 1 14 0v2" stroke="#7D6642" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M80 34 6 56h148L80 34Z" stroke="#B3935A" stroke-width="2.6" stroke-linejoin="round" />
+                  <path d="M12 55.2h136" stroke="#E5D2A6" stroke-width="1" stroke-linecap="round" opacity="0.8" />
+                </svg>
+                <div class="face garment">
+                  <img src="images/muthi-kharu.jpg" alt="" fetchpriority="auto" decoding="async" draggable="false" />
+                </div>
+                <span class="tag" aria-hidden="true">₹12,500</span>
+              </div>
+            </div>
+          </div>
+          <button class="hit" type="button" aria-label="View Hilikha Muthi Kharu (Gam Kharu) Pair — ₹12,500"></button>
+        </div>
+        <div class="g" data-product-id="jj-ms-ac-cotton" data-tilt="-5">
+          <div class="drop">
+            <div class="sway">
+              <div class="shadow" aria-hidden="true"></div>
+              <div class="lift">
+                <svg class="hanger-wire" viewBox="0 0 160 76" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M73 34V20a7 7 0 0 1 14 0v2" stroke="#7D6642" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M80 34 6 56h148L80 34Z" stroke="#B3935A" stroke-width="2.6" stroke-linejoin="round" />
+                  <path d="M12 55.2h136" stroke="#E5D2A6" stroke-width="1" stroke-linecap="round" opacity="0.8" />
+                </svg>
+                <div class="face garment">
+                  <img src="images/ac-cotton-mekhela.jpg" alt="" fetchpriority="auto" decoding="async" draggable="false" />
+                </div>
+                <span class="tag" aria-hidden="true">₹1,799</span>
+              </div>
+            </div>
+          </div>
+          <button class="hit" type="button" aria-label="View White &amp; Blue AC Cotton Mekhela Sador — ₹1,799"></button>
+        </div>
         </div>
       </div>
-      <div class="hero__visual">
-        <img src="images/hero.jpg" alt="Traditional golden Assamese muga silk Mekhela Chador" fetchpriority="high" />
-        <div class="hero__badge">
-          <span class="hero__badge-label">New Season</span>
-          <span class="hero__badge-title">The Muga &amp; Gohona Edit</span>
-          <span class="hero__badge-meta">Bihu &amp; festive collection</span>
+
+      <div class="v-hero__foot">
+        <div class="foot-left" id="footLeft">
+          <div class="hint"><span id="railHint">Drag the rail · hover a piece · click to view</span></div>
+          <div class="label" id="label"><b id="lName"></b><span id="lPrice"></span></div>
+        </div>
+        <div class="rail-controls">
+          <button type="button" class="rail-arrow" id="railPrev" aria-label="Browse previous pieces on rail">
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M15 6H1M5 1 1 6l4 5" /></svg>
+          </button>
+          <div class="progress" id="progress" role="slider" tabindex="0" aria-label="Rail position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="thumb" id="thumb"></span></div>
+          <button type="button" class="rail-arrow" id="railNext" aria-label="Browse next pieces on rail">
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 6h14M11 1l4 5-4 5" /></svg>
+          </button>
+        </div>
+        <div class="foot-right">
+          <p>Boutique rail · Cash on Delivery<br /><span>Free shipping over <span data-shipping-threshold>₹10,000</span></span></p>
+          <a class="cta" href="#collection">Shop the full collection <svg viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M0 5h14M10 1l4 4-4 4" /></svg></a>
         </div>
       </div>
+      <p class="assamese v-hero__as" lang="as">মেখেলা চাদৰ · অসমীয়া গহনা</p>
     </section>
 
-    <!-- Values strip -->
-    <section class="values" aria-label="What we believe">
-      <div class="container values__grid">
-        <div class="value reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-            <path d="M16 27V12m0 0C10 12 7 9 6 5c5 0 9 2 10 7Zm0 0c6 0 9-3 10-7-5 0-9 2-10 7Z" stroke-linejoin="round" />
-          </svg>
-          <div>
-            <h3>Assam handloom</h3>
-            <p>Muga, toss &amp; cotton weaves from local looms</p>
-          </div>
-        </div>
-        <div class="value reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-            <path d="M16 5 6 10v12l10 5 10-5V10L16 5Z" stroke-linejoin="round" />
-            <path d="M6 10l10 5 10-5M16 15v12" stroke-linejoin="round" />
-          </svg>
-          <div>
-            <h3>Traditional gohona</h3>
-            <p>Lokaparo, junbiri, kharu &amp; festive sets</p>
-          </div>
-        </div>
-        <div class="value reveal">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-            <path d="M8 24h16M10 24V14l6-6 6 6v10M13 24v-6h6v6" stroke-linejoin="round" stroke-linecap="round" />
-          </svg>
-          <div>
-            <h3>Easy COD &amp; WhatsApp</h3>
-            <p>Pay on delivery · personal fitting help</p>
-          </div>
-        </div>
+    <!-- Values hairline strip -->
+    <div class="assurance" aria-label="Shop assurances">
+      <div class="container assurance__grid">
+        <div class="assurance__item"><span class="assurance__dot" aria-hidden="true"></span><span>Handloom &amp; handcrafted in Assam</span></div>
+        <div class="assurance__item"><span class="assurance__dot" aria-hidden="true"></span><span>Cash on Delivery across India</span></div>
+        <div class="assurance__item"><span class="assurance__dot" aria-hidden="true"></span><span>Personal sizing help on WhatsApp</span></div>
       </div>
-    </section>
+    </div>
 
-    <!-- Collection -->
+    <!-- Full collection (7 canonical products) -->
     <section class="collection section" id="collection" aria-labelledby="collection-title">
       <div class="container">
         <div class="section-head reveal">
@@ -188,7 +317,7 @@
         </div>
 
         <div class="product-grid" id="productGrid">
-          <article class="product reveal" data-id="jj-ms-mising"
+        <article class="product reveal" data-id="jj-ms-mising"
             data-name="Padmini Cotton × Eri Silk Mising Mekhela Sador" data-price="9000"
             data-category="clothing" data-tags="new"
             data-image="images/mising-mekhela.jpg"
@@ -212,7 +341,7 @@
             </div>
           </article>
 
-          <article class="product reveal" data-id="jj-ms-toss-muga"
+        <article class="product reveal" data-id="jj-ms-toss-muga"
             data-name="Toss Muga Cotton Kesa Pat Mekhela Sador" data-price="3800"
             data-category="clothing" data-tags="new"
             data-image="images/toss-muga-mekhela.jpg"
@@ -236,7 +365,7 @@
             </div>
           </article>
 
-          <article class="product reveal" data-id="jj-ms-collection"
+        <article class="product reveal" data-id="jj-ms-collection"
             data-name="Nuni Silk &amp; Cotton Toss Mekhela Sador" data-price="4450"
             data-category="clothing" data-tags="new"
             data-image="images/toss-collection.jpg"
@@ -260,7 +389,7 @@
             </div>
           </article>
 
-          <article class="product reveal" data-id="jj-ms-ac-cotton"
+        <article class="product reveal" data-id="jj-ms-ac-cotton"
             data-name="White &amp; Blue AC Cotton Mekhela Sador" data-price="1799"
             data-category="clothing" data-tags="new"
             data-image="images/ac-cotton-mekhela.jpg"
@@ -284,7 +413,7 @@
             </div>
           </article>
 
-          <article class="product reveal" data-id="jj-gh-lokaparo"
+        <article class="product reveal" data-id="jj-gh-lokaparo"
             data-name="Lokaparo Gohona Set (Red Green Golden)" data-price="18000"
             data-category="accessories" data-tags="new"
             data-image="images/lokaparo-set.jpg"
@@ -308,7 +437,7 @@
             </div>
           </article>
 
-          <article class="product reveal" data-id="jj-gh-muthi-kharu"
+        <article class="product reveal" data-id="jj-gh-muthi-kharu"
             data-name="Hilikha Muthi Kharu (Gam Kharu) Pair" data-price="12500"
             data-category="accessories" data-tags="new"
             data-image="images/muthi-kharu.jpg"
@@ -332,7 +461,7 @@
             </div>
           </article>
 
-          <article class="product reveal" data-id="jj-gh-junbiri"
+        <article class="product reveal" data-id="jj-gh-junbiri"
             data-name="Red Meenakari Junbiri Gohona Set" data-price="2240"
             data-category="accessories" data-tags="new"
             data-image="images/junbiri-set.jpg"
@@ -358,10 +487,188 @@
         </div>
 
         <p class="collection__empty" id="emptyState" hidden>No pieces in this category yet — check back soon.</p>
+
+        <div class="gh-bridge reveal">
+          <div>
+            <p class="gh-bridge__eyebrow">Chapter II awaits</p>
+            <p class="gh-bridge__text">Step inside our Gohona House — Lokaparo, Muthi Kharu &amp; Junbiri.</p>
+          </div>
+          <a class="btn btn--outline" href="#gahanalaya">Enter Gahanalaya <span aria-hidden="true">↓</span></a>
+        </div>
       </div>
     </section>
 
-    <!-- Story -->
+    <!-- Chapter II: Gahanalaya — Sapheira Assamese Gohona showcase -->
+    <section class="gh-world" id="gahanalaya" aria-label="JJ Gahanalaya — Assamese Gohona">
+      <!-- G1: Obsidian hero with ghost type & Lokaparo vitrine -->
+      <div class="gh-hero">
+        <div class="gh-hero__top">
+          <span>Chapter II · JJ Gahanalaya</span>
+          <span>Assamese Gohona · Sarthebari</span>
+        </div>
+
+        <div class="gh-tagline" aria-hidden="true"><i></i><span>Heritage ornaments, yours</span></div>
+
+        <div class="gh-hero__stage">
+          <div class="gh-ghost" aria-hidden="true">Gohona</div>
+          <div class="gh-medallion-wrap">
+            <div class="gh-medallion">
+              <img src="images/lokaparo-set.jpg" alt="Lokaparo Gohona Set with red-green meenakari necklace and matching earrings" fetchpriority="high" />
+            </div>
+            <p class="gh-medallion__caption">Lokaparo Gohona Set · Red-green meenakari</p>
+          </div>
+          <button type="button" class="gh-scrollbtn" data-scroll-to="#ghCollection" aria-label="Scroll to explore Assamese Gohona">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6" /></svg>
+          </button>
+        </div>
+
+        <div class="gh-hero__bottom">
+          <div class="gh-hero__copy">
+            <p class="gh-kicker gh-kicker--gold">The Ornament Edit</p>
+            <h2 class="gh-hero__title">Tradition, set in <em>gold.</em></h2>
+            <p class="gh-hero__lead">Lokaparo, Hilikha Muthi Kharu and red meenakari Junbiri — timeless Assamese ornaments chosen to pair with handloom Mekhela Sador.</p>
+            <p class="assamese gh-hero__as" lang="as">অসমীয়া গহনা · ঐতিহ্যৰ সৌন্দৰ্য</p>
+          </div>
+          <div class="gh-hero__actions">
+            <a class="gh-btn-gold" href="https://wa.me/919394165327" data-store-whatsapp data-wa-message="Hello JJ Gahanalaya and Bostralaya! I'd like to explore your Assamese Gohona collection (Lokaparo, Muthi Kharu, Junbiri)." target="_blank" rel="noopener noreferrer">Enquire on WhatsApp</a>
+            <button type="button" class="gh-btn-line" data-open-product="jj-gh-lokaparo">View Lokaparo Set · ₹18,000</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- G2: Cream interactive list + vitrine preview + editorial headline -->
+      <div class="gh-index" id="ghCollection">
+        <div class="gh-index__grid">
+          <div class="gh-index__left">
+            <p class="gh-kicker">The Gahanalaya Index</p>
+            <ul class="gh-list" id="ghList">
+              <li class="is-current">
+                <button type="button" class="gh-list-btn" aria-pressed="true"
+                  data-open-product="jj-gh-lokaparo"
+                  data-preview="images/lokaparo-set.jpg" data-bg="#3C291D"
+                  data-title="Lokaparo Gohona Set (Red Green Golden)" data-price="₹18,000">
+                  <span>Lokaparo Sets.</span><i aria-hidden="true">↗</i>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="gh-list-btn" aria-pressed="false"
+                  data-open-product="jj-gh-muthi-kharu"
+                  data-preview="images/muthi-kharu.jpg" data-bg="#3F4043"
+                  data-title="Hilikha Muthi Kharu (Gam Kharu) Pair" data-price="₹12,500">
+                  <span>Muthi Kharu.</span><i aria-hidden="true">↗</i>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="gh-list-btn" aria-pressed="false"
+                  data-open-product="jj-gh-junbiri"
+                  data-preview="images/junbiri-set.jpg" data-bg="#E6E6DC"
+                  data-title="Red Meenakari Junbiri Gohona Set" data-price="₹2,240">
+                  <span>Junbiri Gohona.</span><i aria-hidden="true">↗</i>
+                </button>
+              </li>
+            </ul>
+
+            <div class="gh-headline" aria-label="Crafted in Assam, worn with pride">
+              <div data-c="ink">Crafted in Assam,</div>
+              <div data-c="accent">worn with pride.</div>
+            </div>
+            <p class="gh-index__hint">Hover or focus a piece to preview · click to open sizes, details &amp; Cash on Delivery ordering.</p>
+          </div>
+
+          <div class="gh-vitrine">
+            <div class="gh-vitrine__frame" id="ghPreviewFrame" style="background-color: #3C291D">
+              <img id="ghPreviewImg" src="images/lokaparo-set.jpg" alt="Lokaparo Gohona Set (Red Green Golden)" loading="lazy" />
+            </div>
+            <div class="gh-vitrine__meta">
+              <div>
+                <p class="gh-vitrine__name" id="ghPreviewName">Lokaparo Gohona Set (Red Green Golden)</p>
+                <p class="gh-vitrine__price" id="ghPreviewPrice">₹18,000</p>
+              </div>
+              <button type="button" class="gh-vitrine__btn" id="ghPreviewOpen" data-open-product="jj-gh-lokaparo">View piece <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- G3: Obsidian spotlight cards (real jewellery, local photos) -->
+      <div class="gh-cards">
+        <div class="gh-cards__head">
+          <div>
+            <p class="gh-kicker gh-kicker--gold">Signature Pieces</p>
+            <h3 class="gh-cards__title">The Gohona Spotlight</h3>
+          </div>
+          <p class="gh-cards__note">Message us on WhatsApp to confirm the exact metal and finish before ordering. Cash on Delivery available.</p>
+        </div>
+
+        <div class="gh-cards__grid">
+          <div class="gh-card">
+            <button type="button" class="gh-card__media" data-open-product="jj-gh-lokaparo" aria-label="View Lokaparo Gohona Set details">
+              <img src="images/lokaparo-set.jpg" alt="Lokaparo Gohona Set (Red Green Golden)" loading="lazy" />
+              <span class="gh-card__num" aria-hidden="true">01</span>
+            </button>
+            <div class="gh-card__body">
+              <p class="gh-card__cat">Assamese Gohona · Heritage Design</p>
+              <h4><button type="button" class="gh-card__title-btn" data-open-product="jj-gh-lokaparo">Lokaparo Gohona Set</button></h4>
+              <p class="gh-card__price">₹18,000</p>
+              <p class="gh-card__note">Red-green meenakari · Necklace &amp; earrings</p>
+              <div class="gh-card__actions">
+                <button type="button" class="gh-card__link" data-open-product="jj-gh-lokaparo">View Details →</button>
+                <a class="gh-card__wa" href="https://wa.me/919394165327" data-store-whatsapp data-wa-message="Hello JJ Gahanalaya and Bostralaya! I'm interested in the Lokaparo Gohona Set (Red Green Golden) at ₹18,000. Please confirm metal/finish and Cash on Delivery availability." target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="gh-card">
+            <button type="button" class="gh-card__media" data-open-product="jj-gh-muthi-kharu" aria-label="View Hilikha Muthi Kharu Pair details">
+              <img src="images/muthi-kharu.jpg" alt="Hilikha Muthi Kharu (Gam Kharu) Pair" loading="lazy" />
+              <span class="gh-card__num" aria-hidden="true">02</span>
+            </button>
+            <div class="gh-card__body">
+              <p class="gh-card__cat">Assamese Gohona · Bangles</p>
+              <h4><button type="button" class="gh-card__title-btn" data-open-product="jj-gh-muthi-kharu">Hilikha Muthi Kharu Pair</button></h4>
+              <p class="gh-card__price">₹12,500</p>
+              <p class="gh-card__note">Hilikha motifs · Pair of bangles</p>
+              <div class="gh-card__actions">
+                <button type="button" class="gh-card__link" data-open-product="jj-gh-muthi-kharu">View Details →</button>
+                <a class="gh-card__wa" href="https://wa.me/919394165327" data-store-whatsapp data-wa-message="Hello JJ Gahanalaya and Bostralaya! I'm interested in the Hilikha Muthi Kharu (Gam Kharu) Pair at ₹12,500. Please confirm metal/finish and Cash on Delivery availability." target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="gh-card">
+            <button type="button" class="gh-card__media" data-open-product="jj-gh-junbiri" aria-label="View Red Meenakari Junbiri Gohona Set details">
+              <img src="images/junbiri-set.jpg" alt="Red Meenakari Junbiri Gohona Set" loading="lazy" />
+              <span class="gh-card__num" aria-hidden="true">03</span>
+            </button>
+            <div class="gh-card__body">
+              <p class="gh-card__cat">Assamese Gohona · Festive Sets</p>
+              <h4><button type="button" class="gh-card__title-btn" data-open-product="jj-gh-junbiri">Red Meenakari Junbiri Set</button></h4>
+              <p class="gh-card__price">₹2,240</p>
+              <p class="gh-card__note">Gold-tone finish · Red meenakari · Necklace &amp; earrings</p>
+              <div class="gh-card__actions">
+                <button type="button" class="gh-card__link" data-open-product="jj-gh-junbiri">View Details →</button>
+                <a class="gh-card__wa" href="https://wa.me/919394165327" data-store-whatsapp data-wa-message="Hello JJ Gahanalaya and Bostralaya! I'm interested in the Red Meenakari Junbiri Gohona Set at ₹2,240. Please confirm metal/finish and Cash on Delivery availability." target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- G4: Champagne pairing CTA -->
+      <div class="gh-craft">
+        <div class="gh-craft__inner">
+          <p class="gh-craft__eyebrow">Personal styling from Sarthebari</p>
+          <h3>Pairing gohona with your Mekhela Sador?</h3>
+          <p>Send us a photo of your weave on WhatsApp — we will help you pair the right ornaments, share close-up videos and confirm metal finish before you order.</p>
+          <div class="gh-craft__actions">
+            <a class="btn btn--primary" href="https://wa.me/919394165327" data-store-whatsapp data-wa-message="Hello JJ Gahanalaya and Bostralaya! Please help me pair Assamese gohona with my Mekhela Sador. Here is my weave:" target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>
+            <a class="gh-craft__link" href="#visit">Visit our boutique in Sarthebari →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Story, Lookbook, Visit, Boutique Notes, Orders, Policies, Footer, Modals (preserved verbatim) -->
     <section class="story section" id="story" aria-labelledby="story-title">
       <div class="container story__grid">
         <div class="story__images reveal">

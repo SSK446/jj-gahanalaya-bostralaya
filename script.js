@@ -1791,3 +1791,535 @@
   syncInert();
   initCustomerAuth();
 })();
+
+/* =====================================================================
+   MotionSites showcase layer — Verrel curved rail + Sapheira Gohona chapter
+   Progressive enhancement only: never hijacks vertical page scroll/wheel,
+   never duplicates .product cards, and opens real products via script.js.
+   ===================================================================== */
+(function () {
+  "use strict";
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const inrFormat = new Intl.NumberFormat("en-IN", {
+    style: "currency", currency: "INR", maximumFractionDigits: 0
+  });
+  const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function openCatalogProduct(id) {
+    if (!id) return;
+    const card = document.querySelector('.product[data-id="' + id + '"]');
+    if (!card) return;
+    const trigger = card.querySelector(".product__title-btn") || card.querySelector(".product__add");
+    if (trigger) trigger.click();
+  }
+
+  /* Shared delegate for showcase buttons/cards opening the real detail modal */
+  document.addEventListener("click", (event) => {
+    const trigger = event.target.closest("[data-open-product]");
+    if (!trigger) return;
+    event.preventDefault();
+    openCatalogProduct(trigger.dataset.openProduct);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    const el = event.target.closest('[role="button"][data-open-product]');
+    if (!el) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openCatalogProduct(el.dataset.openProduct);
+    }
+  });
+
+  /* =====================================================================
+     1. Verrel curved brass rail (normal-flow, touch-friendly, non-jacking)
+     ===================================================================== */
+  const zone = document.getElementById("zone");
+  if (zone) {
+    const itemsEl = document.getElementById("railItems");
+    const footLeft = document.getElementById("footLeft");
+    const lName = document.getElementById("lName");
+    const lPrice = document.getElementById("lPrice");
+    const hintEl = document.getElementById("railHint");
+    const thumb = document.getElementById("thumb");
+    const progressEl = document.getElementById("progress");
+    const railMain = document.getElementById("railMain");
+    const railHi = document.getElementById("railHi");
+    const railShadow = document.getElementById("railShadow");
+    const railSvg = document.getElementById("railSvg");
+    const prevBtn = document.getElementById("railPrev");
+    const nextBtn = document.getElementById("railNext");
+
+    if (itemsEl && thumb && progressEl) {
+      const nodes = Array.from(itemsEl.querySelectorAll(".g"));
+      const H = nodes.map((el, i) => {
+        const id = el.dataset.productId || "";
+        const card = document.querySelector('.product[data-id="' + id + '"]');
+        const name = card ? card.dataset.name : (el.dataset.name || "");
+        const price = card ? Number(card.dataset.price) : Number(el.dataset.price || 0);
+        return {
+          id, i, name, price,
+          el,
+          drop: el.querySelector(".drop"),
+          sway: el.querySelector(".sway"),
+          lift: el.querySelector(".lift"),
+          wire: el.querySelector(".hanger-wire"),
+          garment: el.querySelector(".garment"),
+          tag: el.querySelector(".tag"),
+          shadow: el.querySelector(".shadow"),
+          hit: el.querySelector(".hit"),
+          tilt: Number(el.dataset.tilt || 0),
+          off: 0, a: 0, av: 0
+        };
+      }).filter((o) => o.el && o.sway && o.hit);
+
+      let U = 1;
+      let cfg = { top: 30, sag: 32, gap: 206, start: 168, cw: 152, ch: 196 };
+      let cur = 0, target = 0, vel = 0, maxS = 0, spanW = 1, hov = -1, lastW = 0;
+      let dragging = false, dragMoved = false, dragStartX = 0, dragStartY = 0, dragT = 0;
+      let lastX = 0, lastT = 0, dragV = 0;
+      let railInView = true;
+
+      function scaleFactor() {
+        const W = zone.clientWidth || window.innerWidth;
+        return W <= 820 ? clampNum(W / 390, 0.94, 1.12) : U;
+      }
+
+      function readCfg() {
+        const cs = getComputedStyle(zone);
+        const num = (name, fallback) => {
+          const v = parseFloat(cs.getPropertyValue(name));
+          return Number.isFinite(v) ? v : fallback;
+        };
+        cfg = {
+          top: num("--rail-top", 30),
+          sag: num("--rail-sag", 32),
+          gap: num("--gap", 206),
+          start: num("--start", 168),
+          cw: num("--cw", 152),
+          ch: num("--ch", 196)
+        };
+      }
+
+      function railY(x, W) {
+        const half = Math.max(1, W / 2);
+        const t = (x - W / 2) / half;
+        return (cfg.top + cfg.sag * (1 - t * t)) * U;
+      }
+
+      function drawRail(W) {
+        if (!(W > 0)) return;
+        const y0 = railY(0, W);
+        const yc = 2 * railY(W / 2, W) - y0;
+        const h = Math.max(120, yc + 40);
+        railSvg.setAttribute("viewBox", "0 0 " + W + " " + h.toFixed(1));
+        railSvg.setAttribute("height", h.toFixed(1));
+        const d = "M0 " + y0.toFixed(2) + " Q" + (W / 2).toFixed(2) + " " + yc.toFixed(2) + " " + W.toFixed(2) + " " + y0.toFixed(2);
+        railMain.setAttribute("d", d);
+        railMain.setAttribute("stroke-width", (5.2 * U).toFixed(2));
+        railHi.setAttribute("d", "M0 " + (y0 - 1.3 * U).toFixed(2) + " Q" + (W / 2).toFixed(2) + " " + (yc - 1.3 * U).toFixed(2) + " " + W.toFixed(2) + " " + (y0 - 1.3 * U).toFixed(2));
+        railHi.setAttribute("stroke-width", (1.1 * U).toFixed(2));
+        railShadow.setAttribute("d", "M0 " + (y0 + 4 * U).toFixed(2) + " Q" + (W / 2).toFixed(2) + " " + (yc + 4 * U).toFixed(2) + " " + W.toFixed(2) + " " + (y0 + 4 * U).toFixed(2));
+        railShadow.setAttribute("stroke-width", (3 * U).toFixed(2));
+      }
+
+      function bounds() {
+        const W = zone.clientWidth || 1;
+        const s = scaleFactor();
+        spanW = (cfg.start * 2 + (H.length - 1) * cfg.gap) * s;
+        maxS = Math.max(0, spanW - W);
+        const pct = spanW > 0 ? clampNum((W / spanW) * 100, 14, 100) : 58;
+        thumb.style.width = pct.toFixed(2) + "%";
+        progressEl.setAttribute("aria-valuemin", "0");
+        progressEl.setAttribute("aria-valuemax", "100");
+      }
+
+      function renderFrame(dt, immediate) {
+        const W = zone.clientWidth;
+        if (!(W > 0)) return;
+        if (W !== lastW) { lastW = W; drawRail(W); bounds(); }
+        const s = scaleFactor();
+        target = clampNum(target, 0, maxS);
+        const prev = cur;
+        cur += (target - cur) * (immediate ? 1 : (1 - Math.pow(1 - 0.085, dt)));
+        if (Math.abs(target - cur) < 0.01) cur = target;
+        vel = dt > 0 ? (cur - prev) / dt : 0;
+
+        const gap = cfg.gap * s, start = cfg.start * s;
+        for (let i = 0; i < H.length; i++) {
+          const o = H[i];
+          const d = hov < 0 ? 0 : i - hov;
+          const ad = Math.abs(d);
+          const offT = (hov < 0 || d === 0) ? 0 : Math.sign(d) * [0, 44, 22, 8, 0][Math.min(ad, 4)] * s;
+          o.off += (offT - o.off) * (immediate ? 1 : (1 - Math.pow(1 - 0.16, dt)));
+          const x = start + i * gap - cur + o.off;
+          const y = railY(x, W) - 2 * s;
+          o.el.style.transform = "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px,0)";
+          if (!reduceMotion) {
+            const at = clampNum(-vel * 0.2, -7, 7);
+            o.av += (at - o.a) * 0.05 * dt;
+            o.av *= Math.pow(0.88, dt);
+            o.a += o.av * dt;
+            o.sway.style.transform = "rotate(" + o.a.toFixed(3) + "deg)";
+          }
+        }
+
+        const p = maxS > 0 ? cur / maxS : 0;
+        const thumbPct = parseFloat(thumb.style.width) || 42;
+        thumb.style.left = (p * Math.max(0, 100 - thumbPct)).toFixed(2) + "%";
+        progressEl.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+      }
+
+      function layout() {
+        const W = zone.clientWidth || window.innerWidth;
+        U = W <= 820 ? 1 : clampNum(W / 1440, 0.8, 1.16);
+        readCfg();
+        const s = scaleFactor();
+        const cw = cfg.cw * s, ch = cfg.ch * s, gap = cfg.gap * s;
+        const barY = 36 * s;
+
+        H.forEach((o) => {
+          o.wire.style.left = (-80 * s) + "px";
+          o.wire.style.top = (-20 * s) + "px";
+          o.wire.style.width = (160 * s) + "px";
+          o.wire.style.height = (76 * s) + "px";
+
+          o.garment.style.width = cw.toFixed(1) + "px";
+          o.garment.style.height = ch.toFixed(1) + "px";
+          o.garment.style.left = (-cw / 2).toFixed(1) + "px";
+          o.garment.style.top = (barY - 2 * s).toFixed(1) + "px";
+
+          o.lift.style.transformOrigin = "0 " + barY.toFixed(1) + "px";
+
+          const tagW = Math.max(52, 58 * s), tagH = Math.max(21, 24 * s);
+          o.tag.style.width = tagW.toFixed(1) + "px";
+          o.tag.style.height = tagH.toFixed(1) + "px";
+          o.tag.style.left = (cw / 2 - tagW * 0.58).toFixed(1) + "px";
+          o.tag.style.top = (barY + 12 * s).toFixed(1) + "px";
+          o.tag.style.transform = "rotate(" + o.tilt + "deg)";
+          o.tag.textContent = inrFormat.format(o.price);
+
+          o.shadow.style.width = (cw * 0.92).toFixed(1) + "px";
+          o.shadow.style.left = (-cw * 0.46).toFixed(1) + "px";
+          o.shadow.style.top = (barY - 2 * s + ch + 22 * s).toFixed(1) + "px";
+          o.shadow.style.height = (16 * s).toFixed(1) + "px";
+
+          o.hit.style.left = (-gap * 0.45).toFixed(1) + "px";
+          o.hit.style.width = (gap * 0.9).toFixed(1) + "px";
+          o.hit.style.top = (-16 * s).toFixed(1) + "px";
+          o.hit.style.height = (barY + ch + 34 * s).toFixed(1) + "px";
+          o.hit.setAttribute("aria-label", "View " + o.name + " — " + inrFormat.format(o.price));
+        });
+
+        cur = clampNum(cur, 0, maxS);
+        target = clampNum(target, 0, maxS);
+        drawRail(W);
+        bounds();
+        renderFrame(1, true);
+      }
+
+      /* Main loop: only does physics work while rail is visible on screen */
+      let lastNow = performance.now();
+      function loop(now) {
+        const dt = Math.min(3, (now - lastNow) / 16.667) || 1;
+        lastNow = now;
+        if (railInView && !document.hidden && !document.body.classList.contains("no-scroll")) {
+          if (!reduceMotion || dragging) renderFrame(dt, reduceMotion);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      /* Pointer drag (horizontal intent only; vertical touch/wheel stays native) */
+      zone.addEventListener("dragstart", (event) => event.preventDefault());
+
+      zone.addEventListener("pointerdown", (event) => {
+        if (event.button !== undefined && event.button !== 0) return;
+        if (document.body.classList.contains("no-scroll")) return;
+        dragging = true;
+        dragMoved = false;
+        dragStartX = lastX = event.clientX;
+        dragStartY = event.clientY;
+        dragT = target;
+        dragV = 0;
+        lastT = performance.now();
+      });
+
+      window.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        const dx = event.clientX - dragStartX;
+        const dy = event.clientY - dragStartY;
+        if (!dragMoved) {
+          if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+            dragging = false;
+            zone.classList.remove("dragging");
+            return;
+          }
+          if (Math.abs(dx) > 6) {
+            dragMoved = true;
+            zone.classList.add("dragging");
+            setHover(-1);
+          }
+        }
+        if (!dragMoved) return;
+        if (event.cancelable && event.pointerType === "mouse") event.preventDefault();
+        target = dragT - dx * 1.12;
+        const now = performance.now();
+        const instV = ((lastX - event.clientX) / Math.max(1, now - lastT)) * 16.67;
+        dragV = dragV * 0.5 + instV * 0.5;
+        lastX = event.clientX;
+        lastT = now;
+        if (reduceMotion) renderFrame(1, true);
+      }, { passive: false });
+
+      function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        zone.classList.remove("dragging");
+        if (dragMoved) {
+          target = clampNum(target + dragV * 18, 0, maxS);
+          if (reduceMotion) renderFrame(1, true);
+        }
+        setTimeout(() => { dragMoved = false; }, 0);
+      }
+
+      window.addEventListener("pointerup", endDrag);
+      window.addEventListener("pointercancel", () => {
+        dragging = false;
+        dragMoved = false;
+        zone.classList.remove("dragging");
+      });
+
+      /* Trackpad horizontal two-finger swipe inside zone only */
+      zone.addEventListener("wheel", (event) => {
+        if (document.body.classList.contains("no-scroll")) return;
+        if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && Math.abs(event.deltaX) > 2) {
+          event.preventDefault();
+          target = clampNum(target + event.deltaX, 0, maxS);
+          if (reduceMotion) renderFrame(1, true);
+        }
+      }, { passive: false });
+
+      /* Hover, focus, labels & click */
+      function setHover(i) {
+        if (hov === i) return;
+        if (hov >= 0 && H[hov]) H[hov].el.classList.remove("hov");
+        hov = i;
+        if (i >= 0 && H[i]) {
+          H[i].el.classList.add("hov");
+          if (lName) lName.textContent = H[i].name;
+          if (lPrice) lPrice.textContent = inrFormat.format(H[i].price);
+          if (footLeft) footLeft.classList.add("on");
+        } else if (footLeft) {
+          footLeft.classList.remove("on");
+        }
+      }
+
+      H.forEach((o, i) => {
+        if (!o.hit) return;
+        o.hit.addEventListener("pointerenter", (event) => {
+          if (event.pointerType === "mouse" && !dragging && !document.body.classList.contains("no-scroll")) setHover(i);
+        });
+        o.hit.addEventListener("pointerleave", (event) => {
+          if (event.pointerType === "mouse" && hov === i && document.activeElement !== o.hit) setHover(-1);
+        });
+        o.hit.addEventListener("focus", () => { o.el.classList.add("is-focus"); setHover(i); });
+        o.hit.addEventListener("blur", () => { o.el.classList.remove("is-focus"); if (hov === i) setHover(-1); });
+        o.hit.addEventListener("click", (event) => {
+          if (dragMoved) { event.preventDefault(); return; }
+          openCatalogProduct(o.id);
+        });
+        o.hit.addEventListener("keydown", (event) => {
+          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            event.preventDefault();
+            stepRail(event.key === "ArrowRight" ? 1 : -1);
+          }
+        });
+      });
+
+      function stepRail(dir) {
+        const s = scaleFactor();
+        const stepPx = Math.min(zone.clientWidth * 0.25, cfg.gap * s * 1.6);
+        target = clampNum(target + dir * stepPx, 0, maxS);
+        if (!reduceMotion) H.forEach((o) => { o.av += dir * 0.9; });
+        if (reduceMotion) renderFrame(1, true);
+      }
+
+      if (prevBtn) prevBtn.addEventListener("click", () => stepRail(-1));
+      if (nextBtn) nextBtn.addEventListener("click", () => stepRail(1));
+
+      progressEl.addEventListener("click", (event) => {
+        const rect = progressEl.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const ratio = clampNum((event.clientX - rect.left) / rect.width, 0, 1);
+        target = ratio * maxS;
+        if (reduceMotion) renderFrame(1, true);
+      });
+      progressEl.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft" || event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          if (event.key === "Home") target = 0;
+          else if (event.key === "End") target = maxS;
+          else target = clampNum(target + (event.key === "ArrowRight" ? 1 : -1) * zone.clientWidth * 0.25, 0, maxS);
+          if (reduceMotion) renderFrame(1, true);
+        }
+      });
+
+      if (window.matchMedia("(hover: none)").matches && hintEl) {
+        hintEl.textContent = "Swipe sideways along the rail · tap a piece for details";
+      }
+
+      if ("IntersectionObserver" in window) {
+        const railObserver = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => { railInView = entry.isIntersecting; });
+        }, { rootMargin: "120px 0px 120px 0px" });
+        railObserver.observe(zone);
+      }
+
+      let resizeTimer = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(layout, 80);
+      }, { passive: true });
+
+      layout();
+      requestAnimationFrame(loop);
+
+      /* Intro drop + pendulum impulse (WAAPI backwards fill: never hides on failure) */
+      if (!reduceMotion && typeof Element.prototype.animate === "function") {
+        H.forEach((o, i) => {
+          if (o.drop) {
+            o.drop.animate([
+              { transform: "translateY(-38px)", opacity: 0 },
+              { transform: "none", opacity: 1 }
+            ], { duration: 640, delay: i * 65, easing: "cubic-bezier(.2,.9,.3,1)", fill: "backwards" });
+          }
+          setTimeout(() => { if (!dragging) o.av += (i % 2 ? 1 : -1) * 1.5; }, i * 65 + 430);
+        });
+      }
+    }
+  }
+
+  /* Hero headline word reveal (Verrel blur-up words) */
+  const heroTitle = document.getElementById("hero-title");
+  if (heroTitle && !reduceMotion && typeof Element.prototype.animate === "function") {
+    heroTitle.querySelectorAll(".w").forEach((w, i) => {
+      w.animate([
+        { filter: "blur(10px)", opacity: 0, transform: "translateY(8px)" },
+        { filter: "blur(0)", opacity: 1, transform: "none" }
+      ], { duration: 820, delay: 50 + i * 105, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
+    });
+  }
+
+  /* =====================================================================
+     2. Sapheira Gahanalaya chapter — normal-flow scroll choreography
+     ===================================================================== */
+  const ghWorld = document.getElementById("gahanalaya");
+  if (ghWorld) {
+    /* In-view section choreography */
+    const revealSections = Array.from(ghWorld.querySelectorAll(".gh-index, .gh-cards, .gh-craft"));
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      revealSections.forEach((s) => s.classList.add("in-view"));
+    } else {
+      const secObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in-view");
+            secObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.14, rootMargin: "0px 0px -6% 0px" });
+      revealSections.forEach((s) => secObserver.observe(s));
+    }
+
+    /* Interactive piece list -> vitrine preview */
+    const listBtns = Array.from(ghWorld.querySelectorAll(".gh-list-btn"));
+    const previewImg = document.getElementById("ghPreviewImg");
+    const previewName = document.getElementById("ghPreviewName");
+    const previewPrice = document.getElementById("ghPreviewPrice");
+    const previewFrame = document.getElementById("ghPreviewFrame");
+    const previewOpen = document.getElementById("ghPreviewOpen");
+    let activePreview = -1;
+
+    function setPreview(idx) {
+      const btn = listBtns[idx];
+      if (!btn || !previewImg) return;
+      listBtns.forEach((b, j) => {
+        const li = b.closest("li");
+        if (li) li.classList.toggle("is-current", j === idx);
+        b.setAttribute("aria-pressed", String(j === idx));
+      });
+      if (activePreview === idx) return;
+      activePreview = idx;
+      previewImg.src = btn.dataset.preview || previewImg.src;
+      previewImg.alt = btn.dataset.title || "";
+      if (previewFrame) previewFrame.style.backgroundColor = btn.dataset.bg || "#EFEBE4";
+      if (previewName) previewName.textContent = btn.dataset.title || "";
+      if (previewPrice) previewPrice.textContent = btn.dataset.price || "";
+      if (previewOpen) previewOpen.dataset.openProduct = btn.dataset.openProduct || "";
+      if (!reduceMotion && typeof previewImg.animate === "function") {
+        previewImg.animate([{ opacity: 0.35, transform: "scale(1.03)" }, { opacity: 1, transform: "scale(1)" }], {
+          duration: 380, easing: "cubic-bezier(.22,1,.36,1)"
+        });
+      }
+    }
+
+    listBtns.forEach((btn, idx) => {
+      btn.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse") setPreview(idx);
+      });
+      btn.addEventListener("focus", () => setPreview(idx));
+    });
+    if (listBtns.length) setPreview(0);
+
+    /* Scroll progress for G1 parallax and G2 headline colour fill */
+    const ghHero = ghWorld.querySelector(".gh-hero");
+    const ghGhost = ghWorld.querySelector(".gh-ghost");
+    const ghMedallion = ghWorld.querySelector(".gh-medallion-wrap");
+    const ghIndex = ghWorld.querySelector(".gh-index");
+    const headlineLines = ghIndex ? Array.from(ghIndex.querySelectorAll(".gh-headline > div")) : [];
+    const hexToRgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+    const GREY = hexToRgb("#BEB7AB"), INK = hexToRgb("#141210"), ACCENT = hexToRgb("#96702B");
+    const mixRgb = (a, b, t) => "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",") + ")";
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+    function updateGhScroll() {
+      if (ghHero && !reduceMotion) {
+        const r = ghHero.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        if (r.bottom > -80 && r.top < vh + 80) {
+          const p = clampNum(-r.top / Math.max(1, r.height), 0, 1);
+          if (ghGhost) ghGhost.style.transform = "translate(-50%," + (-p * 54).toFixed(1) + "px)";
+          if (ghMedallion) ghMedallion.style.transform = "translateY(" + (p * 34).toFixed(1) + "px)";
+        }
+      }
+      if (ghIndex && headlineLines.length) {
+        const r = ghIndex.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        const u = reduceMotion ? 1 : clampNum((vh * 0.88 - r.top) / (vh * 0.6), 0, 1);
+        headlineLines.forEach((ln, i) => {
+          const t = easeOut(clampNum((u - i * 0.1) / 0.34, 0, 1));
+          const targetRgb = ln.dataset.c === "accent" ? ACCENT : INK;
+          ln.style.color = mixRgb(GREY, targetRgb, t);
+        });
+      }
+    }
+
+    let ghScrollTicking = false;
+    function onGhScroll() {
+      if (ghScrollTicking) return;
+      ghScrollTicking = true;
+      requestAnimationFrame(() => { ghScrollTicking = false; updateGhScroll(); });
+    }
+    window.addEventListener("scroll", onGhScroll, { passive: true });
+    window.addEventListener("resize", onGhScroll, { passive: true });
+    updateGhScroll();
+
+    /* Smooth scroll buttons for hero scroll cue */
+    ghWorld.querySelectorAll("[data-scroll-to]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const dest = document.querySelector(btn.dataset.scrollTo);
+        if (dest) dest.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      });
+    });
+  }
+})();
