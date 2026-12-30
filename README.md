@@ -4,7 +4,7 @@
 
 GitHub: https://github.com/SSK446/jj-gahanalaya-bostralaya
 
-A responsive boutique website for Assamese **Mekhela Sador** and traditional **Assamese gohona (jewellery)** from Guwahati, with a warm editorial design inspired by muga silk and the gamosa. Cash on Delivery, zero payment-gateway dependency, and direct WhatsApp order confirmation.
+A responsive boutique website for Assamese **Mekhela Sador** and traditional **Assamese gohona (jewellery)** from Sarthebari, Barpeta (Assam), with a warm editorial design inspired by muga silk and the gamosa. Cash on Delivery, zero payment-gateway dependency, and direct WhatsApp order confirmation.
 
 ---
 

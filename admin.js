@@ -231,10 +231,10 @@
   }
 
   function cleanPhoneForWa(phone) {
-    let digits = String(phone || "").replace(/\D/g, "");
-    if (digits.length === 10) digits = "91" + digits;
-    else if (digits.length === 12 && digits.startsWith("91")) return digits;
-    return digits || "919864012345";
+    const raw = String(phone || "").replace(/\D/g, "");
+    if (/^[6-9]\d{9}$/.test(raw)) return "91" + raw;
+    if (/^91[6-9]\d{9}$/.test(raw)) return raw;
+    return "";
   }
 
   function formatOrderDate(iso) {
@@ -313,7 +313,11 @@
       const items = Array.isArray(order.items) ? order.items : [];
       const status = STATUSES.includes(order.status) ? order.status : "placed";
       const phoneDigits = String(c.phone || "").replace(/\D/g, "").slice(-10);
-      const waUrl = "https://wa.me/" + cleanPhoneForWa(c.phone) + "?text=" + encodeURIComponent(customerWaMessage(order));
+      const waPhone = cleanPhoneForWa(c.phone);
+      const waUrl = waPhone ? "https://wa.me/" + waPhone + "?text=" + encodeURIComponent(customerWaMessage(order)) : "";
+      const waButton = waUrl
+        ? `<a class="btn btn--whatsapp admin-btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp customer</a>`
+        : "";
 
       let nextAction = "";
       if (status === "placed") nextAction = '<button type="button" class="btn btn--primary admin-btn-sm" data-admin-action="quick-status" data-status="confirmed">✓ Confirm Order</button>';
@@ -370,7 +374,7 @@
               <span>Status:</span>
               <select data-admin-status-select aria-label="Order status for ${esc(order.order_id)}">${statusOptions}</select>
             </label>
-            <a class="btn btn--whatsapp admin-btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">WhatsApp customer</a>
+            ${waButton}
             <button type="button" class="btn btn--outline admin-btn-sm" data-admin-action="copy">Copy details</button>
           </div>
         </article>
@@ -413,8 +417,10 @@
       const updated = orders[idx];
       if (updated && (newStatus === "confirmed" || newStatus === "shipped" || newStatus === "delivered" || newStatus === "cancelled")) {
         const msg = customerWaMessage(updated, newStatus);
-        const url = "https://wa.me/" + cleanPhoneForWa(updated.customer && updated.customer.phone) + "?text=" + encodeURIComponent(msg);
-        window.open(url, "_blank", "noopener,noreferrer");
+        const waPhone = cleanPhoneForWa(updated.customer && updated.customer.phone);
+        if (waPhone) {
+          window.open("https://wa.me/" + waPhone + "?text=" + encodeURIComponent(msg), "_blank", "noopener,noreferrer");
+        }
       }
     } catch (err) {
       if (previous && previousStatus) {
