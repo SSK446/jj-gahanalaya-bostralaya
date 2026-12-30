@@ -246,25 +246,66 @@ function readJsonBody(req, maxBytes) {
   const limit = maxBytes || 32768;
   return new Promise((resolve, reject) => {
     let size = 0;
+    let settled = false;
     const chunks = [];
-    req.on("data", (chunk) => {
+
+    const fail = (status, publicMessage) => {
+      if (settled) return;
+      settled = true;
+      chunks.length = 0;
+      req.removeListener("data", onData);
+      // Drain and discard the rest of the stream instead of destroying the socket, so the
+      // client receives a clean JSON 4xx response instead of a dropped connection / 502.
+      req.resume();
+      reject(Object.assign(new Error(publicMessage), { status, publicMessage }));
+    };
+
+    const declaredLength = Number(req.headers["content-length"] || 0);
+    if (Number.isFinite(declaredLength) && declaredLength > limit) {
+      fail(413, "Request body is too large.");
+      return;
+    }
+
+    function onData(chunk) {
+      if (settled) return;
       size += chunk.length;
       if (size > limit) {
-        reject(Object.assign(new Error("Request body too large."), { status: 413 }));
-        req.destroy();
+        fail(413, "Request body is too large.");
         return;
       }
       chunks.push(chunk);
-    });
+    }
+
+    req.on("data", onData);
     req.on("end", () => {
+      if (settled) return;
+      settled = true;
       try {
         const raw = Buffer.concat(chunks).toString("utf8");
-        resolve(raw ? JSON.parse(raw) : {});
+        if (!raw.trim()) {
+          resolve({});
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          reject(Object.assign(new Error("JSON body must be an object."), { status: 400, publicMessage: "Request body must be a JSON object." }));
+          return;
+        }
+        resolve(parsed);
       } catch {
-        reject(Object.assign(new Error("Invalid JSON body."), { status: 400 }));
+        reject(Object.assign(new Error("Invalid JSON body."), { status: 400, publicMessage: "Invalid JSON body." }));
       }
     });
-    req.on("error", reject);
+    req.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+    req.on("aborted", () => {
+      if (settled) return;
+      settled = true;
+      reject(Object.assign(new Error("Request aborted."), { status: 400, publicMessage: "Request was interrupted." }));
+    });
   });
 }
 
@@ -954,11 +995,16 @@ const server = http.createServer((req, res) => {
   const pathname = url.pathname;
 
   const handleError = (error) => {
-    if (!error) return;
-    const status = error.status || 500;
+    if (!error || res.headersSent || res.writableEnded) return;
+    const rawStatus = Number(error.status);
+    const status = Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
     if (status >= 500) console.error("Request error:", error);
-    if (!res.headersSent) {
-      sendJson(req, res, status, { ok: false, error: error.message || "Internal server error." });
+    // Never expose internal exception messages (stack/SQL/library details) to clients.
+    const message = status >= 500
+      ? "Something went wrong on our side. Please try again."
+      : (error.publicMessage || "Invalid request.");
+    if (!res.headersSent && !res.writableEnded) {
+      sendJson(req, res, status, { ok: false, error: message });
     }
   };
 
