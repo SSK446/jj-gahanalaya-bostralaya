@@ -223,14 +223,16 @@ function isRateLimited(key, limit, windowMs) {
 }
 
 function isSameOrigin(req) {
+  // Only used on state-changing POST endpoints. Modern browsers always send Origin on POST fetch.
+  // Fail closed when Origin is missing/"null" and never trust attacker-set X-Forwarded-Host.
   const origin = req.headers.origin;
-  if (!origin) return true; // curl / server-to-server / same-origin navigation
-  if (origin === "null") return false; // file:// or sandboxed iframe
+  if (!origin || origin === "null") return false;
   try {
-    const host = new URL(origin).host;
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const host = parsed.host.toLowerCase();
     const expected = String(req.headers.host || "").toLowerCase();
-    const forwarded = String(req.headers["x-forwarded-host"] || "").toLowerCase();
-    return host.toLowerCase() === expected || (forwarded && host.toLowerCase() === forwarded);
+    return Boolean(expected) && host === expected;
   } catch {
     return false;
   }
@@ -286,12 +288,28 @@ async function supabaseFetch(pathAndQuery, options) {
   }
 }
 
+// Short-lived cache of verified Supabase users (keyed by SHA-256 of token, never raw tokens).
+// Prevents repeat order refreshes from hammering Supabase Auth, while per-IP limits cap outbound checks.
+const USER_TOKEN_CACHE_TTL_MS = 60 * 1000;
+const USER_TOKEN_CACHE_MAX_KEYS = 2000;
+const userTokenCache = new Map();
+
 async function verifyUserToken(req) {
   const auth = String(req.headers.authorization || "");
   const match = auth.match(/^Bearer\s+(.+)$/i);
   if (!match || !getSupabaseUrl() || !getSupabaseAnonKey()) return null;
   const token = match[1].trim();
   if (!token || token.length > 4096) return null;
+
+  const cacheKey = crypto.createHash("sha256").update(token).digest("hex");
+  const cached = userTokenCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.user;
+  if (cached) userTokenCache.delete(cacheKey);
+
+  // Rate-limit outbound token verifications per IP on cache misses so attackers cannot
+  // relay unlimited invalid-token requests to Supabase Auth from our server's IP address.
+  if (isRateLimited("token-verify:" + getClientIp(req), 60, 5 * 60 * 1000)) return null;
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 7000);
   try {
@@ -305,6 +323,17 @@ async function verifyUserToken(req) {
     if (!response.ok) return null;
     const user = await response.json();
     if (!user || !user.id) return null;
+
+    if (userTokenCache.size >= USER_TOKEN_CACHE_MAX_KEYS) {
+      const now = Date.now();
+      for (const [k, v] of userTokenCache) if (v.expiresAt <= now) userTokenCache.delete(k);
+      while (userTokenCache.size >= USER_TOKEN_CACHE_MAX_KEYS) {
+        const oldest = userTokenCache.keys().next().value;
+        if (oldest === undefined) break;
+        userTokenCache.delete(oldest);
+      }
+    }
+    userTokenCache.set(cacheKey, { user, expiresAt: Date.now() + USER_TOKEN_CACHE_TTL_MS });
     return user;
   } catch {
     return null;
@@ -643,6 +672,14 @@ async function handleDeleteOrder(req, res) {
 }
 
 async function handleMyOrders(req, res) {
+  if (!isSameOrigin(req)) {
+    sendJson(req, res, 403, { ok: false, error: "Cross-origin request blocked." });
+    return;
+  }
+  if (isRateLimited("my-orders:" + getClientIp(req), 60, 5 * 60 * 1000)) {
+    sendJson(req, res, 429, { ok: false, error: "Too many order refresh requests. Please wait a few minutes and try again." }, { "Retry-After": "300" });
+    return;
+  }
   const authUser = await verifyUserToken(req);
   if (!authUser) {
     sendJson(req, res, 401, { ok: false, error: "Your sign-in session has expired. Please verify your email again." });
@@ -727,6 +764,10 @@ async function handleAdminOrders(req, res) {
 }
 
 async function handleAdminUpdateStatus(req, res) {
+  if (!isSameOrigin(req)) {
+    sendJson(req, res, 403, { ok: false, error: "Cross-origin request blocked." });
+    return;
+  }
   if (!isAdminRequest(req)) {
     sendJson(req, res, 401, { ok: false, error: "Your admin session expired. Please sign in again." });
     return;
