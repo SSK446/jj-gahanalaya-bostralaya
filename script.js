@@ -87,6 +87,7 @@
   const customerSignedIn = $("#customerSignedIn");
   const customerEmailDisplay = $("#customerEmailDisplay");
   const customerSignOutBtn = $("#customerSignOutBtn");
+  const refreshCustomerOrdersBtn = $("#refreshCustomerOrdersBtn");
   const toast = $("#toast");
 
   const detailOverlay = $("#detailOverlay");
@@ -1166,8 +1167,8 @@
   }
 
   async function loadCustomerOrders() {
-    if (!authSession || !authSession.access_token) return;
-    if (!(location.protocol === "http:" || location.protocol === "https:")) return;
+    if (!authSession || !authSession.access_token) return false;
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return false;
     try {
       const response = await fetchWithTimeout("/api/my-orders", {
         method: "POST",
@@ -1175,11 +1176,14 @@
       }, 10000);
       if (!response.ok) throw new Error("Could not load verified orders.");
       const data = await response.json();
+      lastOrdersRefreshAt = Date.now();
       customerOrders = (data.orders || []).map(orderFromServerShape);
       renderOrders();
+      return true;
     } catch (error) {
       console.warn("Could not load cross-device orders.", error);
       setCustomerAuthMessage("Couldn't refresh cross-device orders right now — showing orders on this device.", true);
+      return false;
     }
   }
 
@@ -1206,6 +1210,33 @@
     return supabaseSdkPromise;
   }
 
+  let otpCooldownTimer = null;
+  let otpCooldownRemaining = 0;
+  let otpSentForEmail = "";
+  let lastOrdersRefreshAt = 0;
+
+  function clearOtpCooldown() {
+    if (otpCooldownTimer) clearInterval(otpCooldownTimer);
+    otpCooldownTimer = null;
+    otpCooldownRemaining = 0;
+    if (sendCustomerOtpBtn) {
+      sendCustomerOtpBtn.disabled = !customerAuthReady;
+      sendCustomerOtpBtn.textContent = otpSentForEmail ? "Resend code" : "Send code";
+    }
+  }
+
+  function startOtpCooldown(seconds) {
+    if (otpCooldownTimer) clearInterval(otpCooldownTimer);
+    otpCooldownRemaining = seconds;
+    sendCustomerOtpBtn.disabled = true;
+    sendCustomerOtpBtn.textContent = "Resend in " + otpCooldownRemaining + "s";
+    otpCooldownTimer = setInterval(() => {
+      otpCooldownRemaining -= 1;
+      if (otpCooldownRemaining <= 0) clearOtpCooldown();
+      else sendCustomerOtpBtn.textContent = "Resend in " + otpCooldownRemaining + "s";
+    }, 1000);
+  }
+
   async function initCustomerAuth() {
     if (!(location.protocol === "http:" || location.protocol === "https:")) {
       useLocalOrderStorage("You're viewing offline — orders are saved on this device. Cross-device email sign-in works on the hosted website.");
@@ -1221,12 +1252,53 @@
       }
       await loadSupabaseSdk();
 
-      supabaseClient = window.supabase.createClient(config.url, config.anonKey);
+      const url = new URL(window.location.href);
+      const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+      const tokenHashParam = url.searchParams.get("token_hash");
+      const codeParam = url.searchParams.get("code");
+      const hadAuthReturn = Boolean(hashParams.get("access_token") || tokenHashParam || codeParam);
+      let authReturnError = url.searchParams.get("error_description") || hashParams.get("error_description") || "";
+
+      // Implicit flow keeps email magic links working even when opened on another phone/browser
+      supabaseClient = window.supabase.createClient(config.url, config.anonKey, {
+        auth: {
+          flowType: "implicit",
+          detectSessionInUrl: true,
+          persistSession: true,
+          autoRefreshToken: true
+        }
+      });
+
+      let linkedSession = null;
+      if (tokenHashParam) {
+        const { data, error } = await supabaseClient.auth.verifyOtp({ token_hash: tokenHashParam, type: url.searchParams.get("type") || "email" });
+        if (error) authReturnError = error.message;
+        else linkedSession = data.session;
+      } else if (codeParam) {
+        const { data, error } = await supabaseClient.auth.exchangeCodeForSession(codeParam);
+        if (error) authReturnError = error.message;
+        else linkedSession = data.session;
+      }
+
       const { data, error } = await supabaseClient.auth.getSession();
-      if (error) throw error;
-      authSession = data.session;
+      if (error && !linkedSession) throw error;
+      authSession = linkedSession || data.session;
+
+      if (!authSession && hashParams.get("access_token")) {
+        const { data: setData, error: setErr } = await supabaseClient.auth.setSession({
+          access_token: hashParams.get("access_token"),
+          refresh_token: hashParams.get("refresh_token") || ""
+        });
+        if (setErr) authReturnError = setErr.message;
+        else authSession = setData.session;
+      }
+
+      if (hadAuthReturn || authReturnError) {
+        try { window.history.replaceState({}, document.title, window.location.pathname + "#orders"); } catch { /* ignore */ }
+      }
+
       customerAuthReady = true;
-      sendCustomerOtpBtn.disabled = false;
+      sendCustomerOtpBtn.disabled = otpCooldownRemaining > 0;
       verifyCustomerOtpBtn.disabled = false;
       updateCustomerAuthUi();
       supabaseClient.auth.onAuthStateChange((_event, session) => {
@@ -1236,6 +1308,17 @@
         if (session) setTimeout(() => loadCustomerOrders(), 0);
       });
       if (authSession) await loadCustomerOrders();
+
+      if (authSession && hadAuthReturn) {
+        setCustomerAuthMessage("Signed in from your email link — orders linked to " + (authSession.user.email || "your email") + " are shown above.", false);
+        showToast("Email verified — cross-device orders loaded");
+      } else if (authReturnError) {
+        setCustomerAuthMessage("That email sign-in link could not be used (" + authReturnError + "). Enter your email below to get a fresh code.", true);
+      }
+      if (hadAuthReturn || authReturnError) {
+        const ordersSection = document.getElementById("orders");
+        if (ordersSection) setTimeout(() => ordersSection.scrollIntoView({ behavior: "smooth" }), 120);
+      }
     } catch (error) {
       console.warn("Customer email sign-in unavailable.", error);
       supabaseClient = null;
@@ -1245,11 +1328,12 @@
   }
 
   async function sendCustomerOtp() {
-    const email = customerEmail.value.trim();
+    const email = customerEmail.value.trim().toLowerCase();
     if (!supabaseClient) {
       setCustomerAuthMessage("Email sign-in is not available right now.", true);
       return;
     }
+    if (otpCooldownRemaining > 0) return;
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       setCustomerAuthMessage("Enter a valid email address first.", true);
       customerEmail.focus();
@@ -1260,26 +1344,39 @@
     try {
       const { error } = await supabaseClient.auth.signInWithOtp({
         email,
-        options: { shouldCreateUser: true }
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: window.location.origin
+        }
       });
       if (error) throw error;
+      otpSentForEmail = email;
+      customerEmail.value = email;
       customerOtpRow.hidden = false;
+      customerOtp.value = "";
       customerOtp.focus();
-      setCustomerAuthMessage("A one-time code was sent to your email. Enter it below to verify.", false);
+      setCustomerAuthMessage("Email sent to " + email + ". Enter the code from that email below — or tap the sign-in link inside it (works on any device). Check spam/promotions if you don't see it within a minute.", false);
+      startOtpCooldown(60);
     } catch (error) {
       console.error("Could not send OTP.", error);
-      setCustomerAuthMessage(error.message || "Could not send a code. Please try again later.", true);
-    } finally {
-      sendCustomerOtpBtn.disabled = false;
-      sendCustomerOtpBtn.textContent = "Resend code";
+      const msg = error && error.message ? error.message : "";
+      if ((error && error.status === 429) || /rate limit|too many/i.test(msg)) {
+        setCustomerAuthMessage("Too many codes requested recently. Please wait a few minutes before trying again — or check your inbox/spam for an email already sent to you.", true);
+        startOtpCooldown(60);
+      } else {
+        setCustomerAuthMessage(msg || "Could not send a code. Please try again shortly.", true);
+        sendCustomerOtpBtn.disabled = !customerAuthReady;
+        sendCustomerOtpBtn.textContent = otpSentForEmail ? "Resend code" : "Send code";
+      }
     }
   }
 
   async function verifyCustomerEmail() {
-    const email = customerEmail.value.trim();
-    const token = customerOtp.value.trim();
-    if (!supabaseClient || !token) {
-      setCustomerAuthMessage("Enter the one-time code from your email.", true);
+    const email = customerEmail.value.trim().toLowerCase();
+    const token = customerOtp.value.replace(/\s+/g, "");
+    if (!supabaseClient) return;
+    if (!email || token.length < 6) {
+      setCustomerAuthMessage("Enter the code from your email (or open the sign-in link inside that email instead).", true);
       return;
     }
     verifyCustomerOtpBtn.disabled = true;
@@ -1289,12 +1386,19 @@
       if (error) throw error;
       authSession = data.session;
       if (!authSession) throw new Error("Verification did not create a session.");
+      otpSentForEmail = "";
+      clearOtpCooldown();
       updateCustomerAuthUi();
       await loadCustomerOrders();
       showToast("Email verified — cross-device orders loaded");
     } catch (error) {
       console.error("Could not verify OTP.", error);
-      setCustomerAuthMessage(error.message || "That code could not be verified. Check it and try again.", true);
+      const msg = error && error.message ? error.message : "";
+      if (/expired|invalid|token|code/i.test(msg)) {
+        setCustomerAuthMessage("That code is incorrect or has expired. Tap Resend code once the timer ends for a fresh one, or open the sign-in link in your latest email.", true);
+      } else {
+        setCustomerAuthMessage(msg || "That code could not be verified. Check it and try again.", true);
+      }
     } finally {
       verifyCustomerOtpBtn.disabled = false;
       verifyCustomerOtpBtn.textContent = "Verify email";
@@ -1307,6 +1411,8 @@
     try {
       const { error } = await supabaseClient.auth.signOut();
       if (error) throw error;
+      clearOtpCooldown();
+      otpSentForEmail = "";
       authSession = null;
       customerOrders = [];
       updateCustomerAuthUi();
@@ -1478,10 +1584,34 @@
     if (customerOtpRow.hidden) sendCustomerOtp();
     else verifyCustomerEmail();
   });
+  sendCustomerOtpBtn.addEventListener("click", () => {
+    if (!customerAuthReady || !supabaseClient) return;
+    sendCustomerOtp();
+  });
   customerEmail.addEventListener("input", () => {
+    if (otpCooldownRemaining > 0) return;
+    const currentEmail = customerEmail.value.trim().toLowerCase();
+    if (otpSentForEmail && currentEmail !== otpSentForEmail) {
+      customerOtpRow.hidden = true;
+      customerOtp.value = "";
+      sendCustomerOtpBtn.textContent = "Send code";
+    }
     sendCustomerOtpBtn.disabled = !customerAuthReady;
   });
   customerSignOutBtn.addEventListener("click", signOutCustomer);
+  if (refreshCustomerOrdersBtn) {
+    refreshCustomerOrdersBtn.addEventListener("click", async () => {
+      refreshCustomerOrdersBtn.disabled = true;
+      const ok = await loadCustomerOrders();
+      refreshCustomerOrdersBtn.disabled = false;
+      showToast(ok ? "Orders refreshed from your account" : "Could not refresh orders right now — please try again.");
+    });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && authSession && Date.now() - lastOrdersRefreshAt > 15000) {
+      loadCustomerOrders();
+    }
+  });
 
   menuToggle.addEventListener("click", () => {
     if (mobileNav.hidden) openMobileNav();
