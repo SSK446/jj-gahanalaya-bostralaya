@@ -229,15 +229,16 @@ function isRateLimited(key, limit, windowMs) {
 
 function isSameOrigin(req) {
   // Only used on state-changing POST endpoints. Modern browsers always send Origin on POST fetch.
-  // Fail closed when Origin is missing/"null" and never trust attacker-set X-Forwarded-Host.
+  // Pin allowed origins to the canonical site host (plus localhost for local testing) — never trust
+  // X-Forwarded-Host or an arbitrary Host header, and fail closed when Origin is missing/"null".
   const origin = req.headers.origin;
   if (!origin || origin === "null") return false;
   try {
     const parsed = new URL(origin);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
     const host = parsed.host.toLowerCase();
-    const expected = String(req.headers.host || "").toLowerCase();
-    return Boolean(expected) && host === expected;
+    if (host === new URL(getCanonicalOrigin()).host.toLowerCase()) return true;
+    return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) && host === String(req.headers.host || "").toLowerCase();
   } catch {
     return false;
   }
