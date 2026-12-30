@@ -34,14 +34,8 @@ Each photo was reverse-image-matched with Google Lens and priced against live li
 **Material note:** the kesa xun (silver base + 24K gold foil) and copper-base finishes were inferred from exact visual matches. Confirm the actual metal with your supplier before selling; copper/brass versions of the same designs sell for ₹400–₹2,500 while pure silver–base gold-foil versions sell for ₹8,500–₹18,000+.
 
 ## How to view
-Open `index.html` in any browser for a static front-end preview, or serve the folder locally with the Node server:
 
-```powershell
-cd C:\Users\swapn\boutique-website
-node api.js
-```
-
-Then visit http://localhost:5000
+Visit : https://jj-gahanalaya-bostralaya.onrender.com/
 
 The Node server does not require payment credentials or external payment services. COD checkout runs in the browser.
 
