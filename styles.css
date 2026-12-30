@@ -1684,6 +1684,14 @@ input, textarea, select { font: inherit; color: inherit; }
   transition: opacity 0.3s ease, transform 0.35s var(--ease);
 }
 .product-modal.is-open { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+@media (min-width: 761px) {
+  .product-modal {
+    height: min(90vh, 860px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .product-modal__media { min-height: 0; overflow: hidden; }
+  .product-modal__info { min-height: 0; }
+}
 .product-modal__close {
   position: absolute;
   top: 12px;
