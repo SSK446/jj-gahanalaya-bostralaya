@@ -4,70 +4,140 @@
 
 GitHub: https://github.com/SSK446/jj-gahanalaya-bostralaya
 
-A responsive, single-page boutique website for Assamese **Mekhela Sador** and traditional **Assamese gohona (jewellery)**, with a warm, artisanal look inspired by muga silk and the gamosa.
+A responsive boutique website for Assamese **Mekhela Sador** and traditional **Assamese gohona (jewellery)** from Guwahati, with a warm editorial design inspired by muga silk and the gamosa. Cash on Delivery, zero payment-gateway dependency, and direct WhatsApp order confirmation.
+
+---
 
 ## What's included
-- Editorial hero, craft values, filterable collection (All / Mekhela Sador / Assamese Gohona / New Arrivals), "Our Craft" story, Bihu lookbook, boutique visit details, a greeting from the boutique, and footer
-- **Product detail view**: click any product image, title, or "View Details & Sizes" to open a detail modal with photo gallery, description, craft & care details, quantity, and size selection
-- **Sizes**: XS–XL for Mekhela Sador with an interactive **Size Guide** (inches chart + custom stitching note); Free Size for jewellery
-- **Indian rupee pricing (₹)** with Indian digit grouping; free shipping threshold of ₹10,000
-- **Shopping bag**: items keyed by product + size, quantity controls, remove, subtotal in ₹, saved in browser storage
-- **Cash on Delivery checkout**: delivery form with validation, order summary in ₹ (free delivery over ₹10,000, else ₹150), order confirmation with generated order ID saved locally in the browser, plus **Buy Again** and **Cancel Order** actions on each order card; canceled orders remain in browser history with a **Cancelled** status
-- **WhatsApp ordering**: floating WhatsApp button, "Order on WhatsApp" in the bag, and "Enquire on WhatsApp" in product details — each pre-fills product/order details in ₹
-- Mobile navigation, scroll animations, keyboard-accessible dialogs (Esc to close)
-- 7 products built from the 7 customer-supplied photographs, each matched to its exact Assamese name and December 2026 Guwahati market price
-- Local photographs in `images/` — works offline (Google Fonts load when online, with fallbacks)
+- **Editorial storefront**: muga hero, craft values, filterable collection (All / Mekhela Sador / Assamese Gohona / New Arrivals), "Our Craft" story, Bihu lookbook, boutique visit & directions, WhatsApp updates list, and clear Ordering / Returns / Privacy policy cards.
+- **Product detail view**: click any product image, title, or "View Details & Sizes" button for photos, description, care details, quantity, and size selection.
+- **Sizes**: XS–XL for Mekhela Sador with an interactive **Size Guide**; Free Size for gohona.
+- **Indian rupee pricing (₹)** with Indian digit grouping and automatic delivery fee calculation (free over ₹10,000, else ₹150).
+- **Shopping bag**: items keyed by product + size, quantity controls, remove, subtotal & delivery shown clearly, validated against current catalogue prices and saved in browser storage.
+- **Guest Cash on Delivery checkout — no account required**:
+  1. Customer enters delivery details (name, 10-digit mobile, street address, city, 6-digit PIN, optional notes).
+  2. Clicking **Place Order** immediately opens **WhatsApp** pre-filled with item names, sizes, quantities, total, delivery address and a unique Order ID — the customer simply presses **Send**.
+  3. If Supabase is configured on the server, the order is **also saved to your private Owner Dashboard** (server re-verifies every price from the catalogue so prices cannot be tampered with).
+  4. Customer's own **Your Orders** section tracks status, **Buy Again** (uses current catalogue prices), **Cancel Order** (updates status + opens WhatsApp cancellation notice), and **Remove from History** for cancelled orders.
+  5. **Optional** email OTP sign-in lets a customer see orders linked to their verified email across devices. Sign-in is **never** forced to place an order.
+- **Private Owner Dashboard (`/admin`)**: password-protected, mobile-friendly. View orders, filter by status, search by customer/order/phone, quick status updates (Placed → Confirmed → Shipped → Delivered / Cancelled) with one-tap customer WhatsApp notifications, copy order details, CSV export for Excel, and auto-refresh.
+- **Accessibility & polish**: keyboard focus trapping in modals/drawers, background inert lock, Esc to close, focus restoration, skip link, reduced-motion support, Open Graph & LocalBusiness structured data, security headers and strict static file allowlist on the server.
+- **7 products** from the 7 customer-supplied photographs in `images/`, plus Wikimedia Commons decorative photographs stored locally.
+
+---
 
 ## Current collection & pricing benchmarks (Assam market, Dec 2026)
-Each photo was reverse-image-matched with Google Lens and priced against live listings from Koina, AssamVIlla, Zangfai, Artexdirect and Amazon/Flipkart:
 
-| # | Product | Price | Benchmark |
+| # | Product | Price | Market benchmark reference |
 | --- | --- | --- | --- |
-| 1 | Padmini Cotton × Eri Silk Mising Mekhela Sador (DMC motifs) | ₹9,000 | Koina ₹9,000 (MRP ₹10,000), Dhemaji handloom |
-| 2 | Toss Muga Cotton Kesa Pat Mekhela Sador (crimson paari) | ₹3,800 | Handmade mix-toss sets ₹3,250–₹3,800 |
-| 3 | Nuni Silk & Cotton Toss Mekhela Sador (assorted paari) | ₹4,450 | Artexdirect handloom nuni silk & cotton ₹4,450 |
-| 4 | White & Blue AC Cotton Mekhela Sador | ₹1,799 | Koina mercerised handloom ₹1,799; Amazon ₹1,199–₹1,899 |
-| 5 | Lokaparo Gohona Set (Red Green Golden, kesa xun) | ₹18,000 | Zangfai ZNGRNG0012 ₹18,000 (pure silver + 24K gold foil) |
-| 6 | Hilikha Muthi Kharu / Gam Kharu Pair (kesa xun) | ₹12,500 | AssamVIlla AJBA3011175 ₹12,500 (pure silver + gold polish) |
-| 7 | Red Meenakari Junbiri Gohona Set (gold-plated copper) | ₹2,240 | Koina JBAC ₹2,240 (copper base, gold plated) |
+| 1 | Padmini Cotton × Eri Silk Mising Mekhela Sador | ₹9,000 | Koina ₹9,000 (MRP ₹10,000), Dhemaji handloom |
+| 2 | Toss Muga Cotton Kesa Pat Mekhela Sador | ₹3,800 | Handmade mix-toss sets ₹3,250–₹3,800 |
+| 3 | Nuni Silk & Cotton Toss Mekhela Sador | ₹4,450 | Artexdirect handloom nuni silk & cotton ₹4,450 |
+| 4 | White & Blue AC Cotton Mekhela Sador | ₹1,799 | Koina mercerised handloom ₹1,799 |
+| 5 | Lokaparo Gohona Set (Red Green Golden) | ₹18,000 | Traditional kesa-xun style Lokaparo sets ₹18,000 |
+| 6 | Hilikha Muthi Kharu (Gam Kharu) Pair | ₹12,500 | Traditional finish Gam Kharu pairs ₹12,500 |
+| 7 | Red Meenakari Junbiri Gohona Set | ₹2,240 | Assamese meenakari Junbiri sets ₹2,240 |
 
-**Material note:** the kesa xun (silver base + 24K gold foil) and copper-base finishes were inferred from exact visual matches. Confirm the actual metal with your supplier before selling; copper/brass versions of the same designs sell for ₹400–₹2,500 while pure silver–base gold-foil versions sell for ₹8,500–₹18,000+.
+**Important material note:** jewellery descriptions use **neutral finish wording** ("traditional finish / gold-tone finish — message us on WhatsApp to confirm exact metal / finish") and **no unverified metal-purity or polish-warranty claims**, because material (pure silver + kesa xun vs gold-plated brass/copper) must be confirmed with your supplier. Once you confirm the exact metal for each design, update `data-description` and `data-details` in `index.html` and `data-note` accordingly, and adjust prices if needed.
 
-## How to view
-Open `index.html` in any browser for a static front-end preview, or serve the folder locally with the Node server:
+---
+
+## Live site & Run locally
+
+Live website (share or open on any device): **https://jj-gahanalaya-bostralaya.onrender.com/**
+Owner Dashboard (once deployed): **https://jj-gahanalaya-bostralaya.onrender.com/admin**
+
+You need **Node.js 20 or newer** (zero npm packages required).
 
 ```powershell
-cd C:\Users\swapn\boutique-website
+cd C:\Users\swapn\Downloads\jj-gahanalaya-bostralaya\jj-gahanalaya-bostralaya
 node api.js
 ```
 
-Then visit http://localhost:5000
+Then open:
+- Storefront: **http://localhost:5000**
+- Owner Dashboard: **http://localhost:5000/admin**
 
-The Node server does not require payment credentials or external payment services. COD checkout runs in the browser.
+Opening `index.html` directly in a browser also works for a static preview (orders use WhatsApp + browser-local history without the server database). `JJGB.html` is kept identical to `index.html` for convenience; on the live Node server, `/JJGB.html` permanently redirects to `/` so search engines see one page.
 
-## Where to customize (placeholder content)
+---
+
+## Where to customize
+
 | What | Where |
 | --- | --- |
-| Store name & tagline | `index.html` — search `JJ Gahanalaya`, `AND BOSTRALAYA`, and `<title>` |
-| Colors & fonts | `styles.css` — `:root` variables at the top |
-| Products, ₹ prices, sizes, descriptions & photos | `index.html` — the `<article class="product">` blocks in `#productGrid` (`data-price`, `data-sizes`, `data-gallery`, `data-description`, `data-details`) |
+| **WhatsApp number, call link, email, address, hours, Google Maps link, Instagram/Facebook, shipping fees, policy text** | **`script.js` → `STORE_CONFIG` object at the very top of the file** (the single config block — edit once, applied everywhere). Leave `email`, `instagramUrl`, or `facebookUrl` as `""` to keep them hidden. |
+| WhatsApp number format | 10 digits (`98640XXXXX`) or country code + number (`9198640XXXXX`) both work — 91 is added automatically for 10-digit numbers. |
+| Products, ₹ prices, sizes, descriptions & photos | `index.html` — `<article class="product">` blocks in `#productGrid`. Update both `data-price="..."` and the visible `<span class="product__price">₹…</span>` text. The server automatically reads `data-price` from `index.html` to verify order totals. |
+| Shipping threshold & fee | `STORE_CONFIG.freeShipping` and `STORE_CONFIG.shippingFee` in `script.js` (server reads the same values automatically). |
 | Size chart | `index.html` — `#sizeModal` |
-| Shipping threshold & fee | `script.js` — `FREE_SHIPPING = 10000`, `SHIPPING_FEE = 150` |
-| WhatsApp number | `script.js` — `WHATSAPP_NUMBER = "919864012345"` (digits only, with country code) and the fallback `href` on `#whatsappFloat` in `index.html` |
-| Address, hours, phone & email | `index.html` — `#visit` and footer |
+| Colors & fonts | `styles.css` — `:root` variables at the top |
+| Store name & tagline | `index.html` — search `JJ Gahanalaya` |
 
-## Deploying on Render
-`render.yaml` is included as a Render Blueprint for a Node web service:
-1. Push this folder to a GitHub repository.
-2. In Render → **New + → Blueprint**, connect the repo and apply — Render starts the app with `node api.js`.
-3. No payment environment variables are required; COD checkout is handled in the browser.
+---
 
-## Notes
-- COD orders are stored only in the customer's browser (`localStorage`) and are not sent to your server; share your WhatsApp number so WhatsApp orders reach you directly. Connect a backend/order service before taking real orders.
-- The 7 product photos (`mising-mekhela.jpg`, `toss-muga-mekhela.jpg`, `toss-collection.jpg`, `ac-cotton-mekhela.jpg`, `lokaparo-set.jpg`, `muthi-kharu.jpg`, `junbiri-set.jpg`) are the customer-supplied photographs from Shikha's WhatsApp album, stored locally in `images/`.
+## Environment variables
+
+Copy `.env.example` to `.env` for local testing (`.env` is git-ignored and blocked by the server):
+
+| Variable | Required? | What it does |
+| --- | --- | --- |
+| `ADMIN_PASSWORD` | Recommended | Password for `/admin` owner dashboard. Keep it private and strong. |
+| `SUPABASE_URL` | For dashboard DB & email sign-in | Your Supabase project URL, e.g. `https://abcdefgh.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | For dashboard DB | **Secret server-only key** (`service_role`). Lets `api.js` read/write orders. Never put in HTML/JS or share publicly. |
+| `SUPABASE_ANON_KEY` | Optional (only for cross-device email sign-in) | Public `anon` / publishable key. Used by the browser **only** to verify email OTPs with Supabase Auth — never to read the orders table directly. |
+
+If `SUPABASE_SERVICE_ROLE_KEY` isn't set yet, the site still works completely: customers order via WhatsApp and browser-local order history; `/admin` shows a clear setup checklist.
+
+---
+
+## Setting up Supabase (for `/admin` order sync & status tracking)
+
+1. Go to [supabase.com](https://supabase.com) and create a free project.
+2. Open **SQL Editor → New query**, paste the full contents of **`supabase-schema.sql`**, and click **Run**.
+   - This works on a new project **and** upgrades an older `customer_orders` table (adds guest checkout support and `confirmed` / `shipped` / `delivered` statuses).
+   - All browser table permissions are revoked: **only your Node server** (with the service-role key) can read or write orders.
+3. In Supabase → **Project Settings → API Keys** (or **API**), copy:
+   - Project URL → `SUPABASE_URL`
+   - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (keep secret!)
+   - `anon public` key → `SUPABASE_ANON_KEY` (optional, for customer email sign-in)
+4. Add these in **Render → your service → Environment**, then click **Save, rebuild and deploy**.
+
+### Optional customer email sign-in (cross-device order history)
+1. In Supabase → **Authentication → Providers**, ensure **Email** is enabled.
+2. In **Authentication → Email Templates**, edit the **Magic Link / OTP** template so it includes the code: `Your code is {{ .Token }}`.
+3. In **Authentication → URL Configuration**, set **Site URL** to your Render URL (`https://jj-gahanalaya-bostralaya.onrender.com`).
+4. **Custom SMTP recommended:** Supabase's built-in free email sender has a very low rate limit (a few emails per hour). If you expect many customers to verify email, configure **Authentication → SMTP Settings** with a free/cheap provider like Brevo, Resend, or your own Gmail SMTP app password. Guests never need this because guest checkout is always available.
+
+---
+
+## Deploying / updating on Render
+
+`render.yaml` is a Render Blueprint for a free Node web service (`npm start` → `node api.js`, port from `process.env.PORT`):
+
+1. Push your changes to GitHub:
+   ```powershell
+   git add .
+   git commit -m "Add guest WhatsApp checkout, owner dashboard and security fixes"
+   git push origin main
+   ```
+2. In Render:
+   - **If you created the service with a Blueprint earlier:** Render automatically syncs `render.yaml` changes, or go to your Blueprint → **Sync** / trigger a **Manual Deploy → Deploy latest commit**.
+   - **If you created a regular Web Service manually:** just click **Manual Deploy → Deploy latest commit**, then in **Environment** add `ADMIN_PASSWORD`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+3. Find your admin password in Render → your service → **Environment → `ADMIN_PASSWORD`** (with the updated `render.yaml` Blueprint, Render generates a random one automatically and shows it there).
+4. Your live URLs:
+   - Storefront: `https://jj-gahanalaya-bostralaya.onrender.com/`
+   - Owner Dashboard: `https://jj-gahanalaya-bostralaya.onrender.com/admin` (bookmark this on your phone!)
+
+> **Free Render tier note:** free web services sleep after ~15 minutes of inactivity and wake up on the next visit (first page load can take 30–60 seconds). Since order messages go over WhatsApp (`wa.me` opens directly from the customer's browser), a sleeping backend never prevents a customer from messaging you on WhatsApp.
+
+---
+
+## Notes & credits
+- The 7 product photos (`mising-mekhela.jpg`, `toss-muga-mekhela.jpg`, `toss-collection.jpg`, `ac-cotton-mekhela.jpg`, `lokaparo-set.jpg`, `muthi-kharu.jpg`, `junbiri-set.jpg`) are the customer-supplied photographs stored locally in `images/`.
 - Decorative hero/story/lookbook photographs are from Wikimedia Commons (see credits below) and stored locally. Retain attribution and share-alike terms if kept public.
 
-## Image credits (Wikimedia Commons — decorative sections only)
+### Image credits (Wikimedia Commons — decorative sections only)
 | Local file | Commons file | License |
 | --- | --- | --- |
 | `hero.jpg` | [Assam Muga Silk Mekhela Chador.jpg](https://commons.wikimedia.org/wiki/File:Assam_Muga_Silk_Mekhela_Chador.jpg) | CC BY-SA 4.0 |
@@ -77,3 +147,5 @@ The Node server does not require payment credentials or external payment service
 | `bihu.jpg` | [Bihu Dance - Assamese Traditional.jpg](https://commons.wikimedia.org/wiki/File:Bihu_Dance_-_Assamese_Traditional.jpg) | CC BY-SA 4.0 |
 
 Other Commons reference photos from the earlier sample catalogue remain in `images/` but are no longer used on the page; their licenses are CC BY / CC BY-SA as credited in git history.
+
+**Security:** `SUPABASE_SERVICE_ROLE_KEY` must only ever exist in server environment variables (`process.env` / `.env` / Render Environment). It is never returned by `/api/customer-config` and never referenced in `script.js` or `admin.js`.

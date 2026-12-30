@@ -1,87 +1,959 @@
-/* Static site server for JJ Gahanalaya and Bostralaya. */
+/* JJ Gahanalaya and Bostralaya — zero-dependency Node server
+ * - Serves storefront & admin static assets (strict allowlist + security headers)
+ * - Guest Cash-on-Delivery orders -> WhatsApp (client) + Supabase (server, optional)
+ * - Private owner dashboard API (/admin) protected by ADMIN_PASSWORD
+ */
 "use strict";
 
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const BASE_DIR = __dirname;
+const IMAGES_DIR = path.join(BASE_DIR, "images");
 const PORT = Number(process.env.PORT) || 5000;
 
-/* ---------- static file serving ---------- */
+/* ---------------- .env loader (local development only) ---------------- */
+function loadDotEnv() {
+  let contents;
+  try {
+    contents = fs.readFileSync(path.join(BASE_DIR, ".env"), "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  for (const line of contents.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#") || !trimmed.includes("=")) continue;
+    const separator = trimmed.indexOf("=");
+    const key = trimmed.slice(0, separator).trim();
+    let value = trimmed.slice(separator + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) value = value.slice(1, -1);
+    if (key && !(key in process.env)) process.env[key] = value;
+  }
+}
+loadDotEnv();
 
+/* ---------------- Environment helpers ---------------- */
+function getSupabaseUrl() {
+  return String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+}
+function getSupabaseAnonKey() {
+  return String(process.env.SUPABASE_ANON_KEY || "").trim();
+}
+function getSupabaseServiceKey() {
+  return String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+}
+function getAdminPassword() {
+  return String(process.env.ADMIN_PASSWORD || "");
+}
+function isDbConfigured() {
+  return Boolean(getSupabaseUrl() && getSupabaseServiceKey());
+}
+
+/* ---------------- Catalog & shipping rules (from index.html / script.js) ---------------- */
+function decodeHtmlEntities(value) {
+  return String(value || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
+function loadCatalog() {
+  const map = new Map();
+  try {
+    const html = fs.readFileSync(path.join(BASE_DIR, "index.html"), "utf8");
+    const articles = html.split(/<article\b/).slice(1);
+    for (const chunk of articles) {
+      const tagMatch = chunk.match(/^[\s\S]*?>/);
+      if (!tagMatch) continue;
+      const tag = tagMatch[0];
+      if (!/class="[^"]*\bproduct\b/.test(tag)) continue;
+      const attr = (name) => {
+        const m = tag.match(new RegExp("\\s" + name + '="([^"]*)"'));
+        return m ? decodeHtmlEntities(m[1]) : "";
+      };
+      const id = attr("data-id");
+      const name = attr("data-name");
+      const price = Number(attr("data-price"));
+      if (!id || !name || !Number.isFinite(price) || price < 0) continue;
+      const sizes = (attr("data-sizes") || "Free Size").split(",").map((s) => s.trim()).filter(Boolean);
+      map.set(id, {
+        id,
+        name,
+        price: Math.round(price),
+        image: attr("data-image") || "images/textiles.jpg",
+        sizes: sizes.length ? sizes : ["Free Size"]
+      });
+    }
+  } catch (error) {
+    console.error("Could not load product catalog from index.html:", error.message);
+  }
+  return map;
+}
+
+function loadShippingRules() {
+  let freeShipping = 10000;
+  let shippingFee = 150;
+  try {
+    const js = fs.readFileSync(path.join(BASE_DIR, "script.js"), "utf8");
+    const freeMatch = js.match(/freeShipping\s*:\s*(\d+)/);
+    const feeMatch = js.match(/shippingFee\s*:\s*(\d+)/);
+    if (freeMatch) freeShipping = Number(freeMatch[1]);
+    if (feeMatch) shippingFee = Number(feeMatch[1]);
+  } catch { /* defaults above */ }
+  return { freeShipping, shippingFee };
+}
+
+const CATALOG = loadCatalog();
+const SHIPPING_RULES = loadShippingRules();
+const VALID_STATUSES = ["placed", "confirmed", "shipped", "delivered", "cancelled"];
+
+/* ---------------- Security headers & responses ---------------- */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src 'self' https://*.supabase.co",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'"
+].join("; ");
+
+function baseHeaders(extra) {
+  return Object.assign({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+  }, extra || {});
+}
+
+function sendJson(req, res, status, payload, extraHeaders) {
+  const body = JSON.stringify(payload);
+  const headers = baseHeaders(Object.assign({
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+    "Cache-Control": "no-store"
+  }, extraHeaders || {}));
+  res.writeHead(status, headers);
+  if (req.method === "HEAD") res.end();
+  else res.end(body);
+}
+
+function sendText(req, res, status, text, contentType, extraHeaders) {
+  const body = String(text);
+  const headers = baseHeaders(Object.assign({
+    "Content-Type": contentType || "text/plain; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+    "Cache-Control": "no-store"
+  }, extraHeaders || {}));
+  res.writeHead(status, headers);
+  if (req.method === "HEAD") res.end();
+  else res.end(body);
+}
+
+function redirect(req, res, location, permanent) {
+  res.writeHead(permanent ? 301 : 302, baseHeaders({
+    Location: location,
+    "Cache-Control": permanent ? "public, max-age=3600" : "no-store"
+  }));
+  res.end();
+}
+
+/* ---------------- Rate limiting & CSRF origin check ---------------- */
+const rateBuckets = new Map();
+
+function getClientIp(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || (req.socket && req.socket.remoteAddress) || "unknown";
+}
+
+function isRateLimited(key, limit, windowMs) {
+  const now = Date.now();
+  const timestamps = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+  if (timestamps.length >= limit) {
+    rateBuckets.set(key, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  rateBuckets.set(key, timestamps);
+  return false;
+}
+
+// Periodically prune stale buckets so memory stays bounded
+setInterval(() => {
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  for (const [key, times] of rateBuckets.entries()) {
+    const alive = times.filter((t) => t > cutoff);
+    if (alive.length) rateBuckets.set(key, alive);
+    else rateBuckets.delete(key);
+  }
+}, 15 * 60 * 1000).unref();
+
+function isSameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // curl / server-to-server / same-origin navigation
+  if (origin === "null") return false; // file:// or sandboxed iframe
+  try {
+    const host = new URL(origin).host;
+    const expected = String(req.headers.host || "").toLowerCase();
+    const forwarded = String(req.headers["x-forwarded-host"] || "").toLowerCase();
+    return host.toLowerCase() === expected || (forwarded && host.toLowerCase() === forwarded);
+  } catch {
+    return false;
+  }
+}
+
+function readJsonBody(req, maxBytes) {
+  const limit = maxBytes || 32768;
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error("Request body too large."), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(Object.assign(new Error("Invalid JSON body."), { status: 400 }));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+/* ---------------- Supabase REST + Auth helpers (no SDK needed) ---------------- */
+async function supabaseFetch(pathAndQuery, options) {
+  const url = getSupabaseUrl();
+  const key = getSupabaseServiceKey();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url + pathAndQuery, Object.assign({}, options || {}, {
+      signal: controller.signal,
+      headers: Object.assign({
+        apikey: key,
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json"
+      }, (options && options.headers) || {})
+    }));
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    return { ok: response.ok, status: response.status, data };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function verifyUserToken(req) {
+  const auth = String(req.headers.authorization || "");
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  if (!match || !getSupabaseUrl() || !getSupabaseAnonKey()) return null;
+  const token = match[1].trim();
+  if (!token || token.length > 4096) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch(getSupabaseUrl() + "/auth/v1/user", {
+      signal: controller.signal,
+      headers: {
+        apikey: getSupabaseAnonKey(),
+        Authorization: "Bearer " + token
+      }
+    });
+    if (!response.ok) return null;
+    const user = await response.json();
+    if (!user || !user.id) return null;
+    return user;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ---------------- Admin session tokens (HMAC signed) ---------------- */
+const ADMIN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+function adminSecret() {
+  return getAdminPassword() + "|" + getSupabaseServiceKey() + "|jj-owner-dashboard";
+}
+
+function signAdminToken(expMs) {
+  return crypto.createHmac("sha256", adminSecret()).update("admin:" + expMs).digest("base64url");
+}
+
+function createAdminToken() {
+  const expMs = Date.now() + ADMIN_TOKEN_TTL_MS;
+  return { token: expMs + "." + signAdminToken(expMs), expiresAt: new Date(expMs).toISOString() };
+}
+
+function verifyAdminToken(token) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 2) return false;
+  const expMs = Number(parts[0]);
+  if (!Number.isFinite(expMs) || expMs < Date.now()) return false;
+  const expected = Buffer.from(signAdminToken(expMs));
+  const actual = Buffer.from(parts[1]);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
+function isAdminRequest(req) {
+  const auth = String(req.headers.authorization || "");
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  return Boolean(match && getAdminPassword() && verifyAdminToken(match[1].trim()));
+}
+
+function safeEqualStrings(a, b) {
+  const bufA = crypto.createHash("sha256").update(String(a)).digest();
+  const bufB = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/* ---------------- Validation & order helpers ---------------- */
+function cleanText(value, maxLen) {
+  return String(value == null ? "" : value)
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function normalizeIndianPhone(raw) {
+  let digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
+
+function last10Digits(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  return digits.slice(-10);
+}
+
+function generateOrderId() {
+  const d = new Date();
+  const date = "" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.randomBytes(6);
+  let suffix = "";
+  for (let i = 0; i < bytes.length; i++) suffix += alphabet[bytes[i] % alphabet.length];
+  return "JJ-" + date + "-" + suffix;
+}
+
+function validateOrderPayload(body) {
+  if (!body || typeof body !== "object") return { error: "Invalid order payload." };
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length === 0 || rawItems.length > 30) {
+    return { error: "Your bag is empty or has too many items." };
+  }
+
+  const items = [];
+  const merged = new Map();
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== "object") return { error: "Invalid item in bag." };
+    const product = CATALOG.get(String(raw.id || ""));
+    if (!product) return { error: "An item in your bag is no longer available." };
+    const qty = Math.floor(Number(raw.qty));
+    if (!Number.isFinite(qty) || qty < 1 || qty > 10) return { error: "Item quantity must be between 1 and 10." };
+    let size = typeof raw.size === "string" ? raw.size.trim() : "";
+    if (!product.sizes.includes(size)) size = product.sizes[0];
+    const key = product.id + "::" + size;
+    const prev = merged.get(key);
+    if (prev) prev.qty = Math.min(10, prev.qty + qty);
+    else {
+      const entry = { id: product.id, name: product.name, size, qty, price: product.price, image: product.image };
+      merged.set(key, entry);
+      items.push(entry);
+    }
+  }
+
+  const rawCustomer = body.customer || {};
+  const customer = {
+    name: cleanText(rawCustomer.name, 80),
+    phone: normalizeIndianPhone(rawCustomer.phone),
+    email: cleanText(rawCustomer.email, 160).toLowerCase(),
+    address: cleanText(rawCustomer.address, 300),
+    city: cleanText(rawCustomer.city, 80),
+    pincode: cleanText(rawCustomer.pincode, 10).replace(/\s/g, ""),
+    notes: cleanText(rawCustomer.notes, 500)
+  };
+
+  if (customer.name.length < 2) return { error: "Please enter your full name." };
+  if (!/^[6-9]\d{9}$/.test(customer.phone)) return { error: "Please enter a valid 10-digit Indian mobile number." };
+  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customer.email)) return { error: "Invalid email address." };
+  if (customer.address.length < 8) return { error: "Please enter your complete delivery address." };
+  if (customer.city.length < 2) return { error: "Please enter your city or town." };
+  if (!/^[1-9]\d{5}$/.test(customer.pincode)) return { error: "Please enter a valid 6-digit PIN code." };
+
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const shipping = subtotal === 0 || subtotal >= SHIPPING_RULES.freeShipping ? 0 : SHIPPING_RULES.shippingFee;
+
+  return { items, subtotal, shipping, total: subtotal + shipping, customer };
+}
+
+function canUserAccessOrder(user, order) {
+  if (!user || !order) return false;
+  if (order.user_id && user.id && order.user_id === user.id) return true;
+  if (user.email && user.email_confirmed_at && order.customer_email) {
+    return String(order.customer_email).toLowerCase() === String(user.email).toLowerCase();
+  }
+  return false;
+}
+
+/* ---------------- API handlers ---------------- */
+function handleCustomerConfig(req, res) {
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
+  if (!url || !anonKey) {
+    sendJson(req, res, 200, { configured: false, url: "", anonKey: "" });
+    return;
+  }
+  sendJson(req, res, 200, { configured: true, url, anonKey });
+}
+
+function handleHealth(req, res) {
+  sendJson(req, res, 200, {
+    ok: true,
+    dbConfigured: isDbConfigured(),
+    customerAuthConfigured: Boolean(getSupabaseUrl() && getSupabaseAnonKey()),
+    adminConfigured: Boolean(getAdminPassword())
+  });
+}
+
+async function handleCreateOrder(req, res) {
+  if (!isSameOrigin(req)) {
+    sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Cross-origin order requests are blocked." });
+    return;
+  }
+  if (isRateLimited("order:" + getClientIp(req), 20, 10 * 60 * 1000)) {
+    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many orders from this connection. Please use WhatsApp to place your order." });
+    return;
+  }
+
+  const body = await readJsonBody(req, 32768);
+  const validated = validateOrderPayload(body);
+  if (validated.error) {
+    sendJson(req, res, 400, { ok: false, code: "validation", error: validated.error });
+    return;
+  }
+
+  const { items, subtotal, shipping, total, customer } = validated;
+  const requestedOrderId = String(body.orderId || "").trim().toUpperCase();
+  let orderId = /^JJ-\d{8}-[A-Z2-9]{6}$/.test(requestedOrderId) ? requestedOrderId : generateOrderId();
+
+  const authUser = await verifyUserToken(req);
+  const verifiedEmail = authUser && authUser.email_confirmed_at && authUser.email
+    ? String(authUser.email).toLowerCase()
+    : null;
+
+  const row = {
+    order_id: orderId,
+    user_id: authUser ? authUser.id : null,
+    customer_email: verifiedEmail || customer.email || null,
+    items,
+    subtotal,
+    shipping,
+    total,
+    payment_method: "Cash on Delivery",
+    status: "placed",
+    cancelled_at: null,
+    customer: {
+      name: customer.name,
+      phone: customer.phone,
+      email: customer.email,
+      address: customer.address,
+      city: customer.city,
+      pincode: customer.pincode,
+      notes: customer.notes
+    }
+  };
+
+  if (!isDbConfigured()) {
+    // WhatsApp is the primary confirmation channel; order still succeeds if DB is not set up.
+    sendJson(req, res, 200, {
+      ok: true,
+      savedToStore: false,
+      order: Object.assign({}, row, { created_at: new Date().toISOString() })
+    });
+    return;
+  }
+
+  let result = await supabaseFetch("/rest/v1/customer_orders", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(row)
+  });
+
+  // Rare primary-key collision: retry once with a fresh order ID
+  if (!result.ok && result.data && result.data.code === "23505") {
+    orderId = generateOrderId();
+    row.order_id = orderId;
+    result = await supabaseFetch("/rest/v1/customer_orders", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(row)
+    });
+  }
+
+  if (!result.ok) {
+    console.error("Supabase order insert failed:", result.status, JSON.stringify(result.data));
+    sendJson(req, res, 200, {
+      ok: true,
+      savedToStore: false,
+      warning: "database_save_failed",
+      order: Object.assign({}, row, { created_at: new Date().toISOString() })
+    });
+    return;
+  }
+
+  const savedRow = Array.isArray(result.data) && result.data[0] ? result.data[0] : row;
+  sendJson(req, res, 200, { ok: true, savedToStore: true, order: savedRow });
+}
+
+async function handleCancelOrder(req, res) {
+  if (!isSameOrigin(req)) {
+    sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Cross-origin request blocked." });
+    return;
+  }
+  if (isRateLimited("cancel:" + getClientIp(req), 30, 10 * 60 * 1000)) {
+    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please try again shortly." });
+    return;
+  }
+
+  const body = await readJsonBody(req, 8192);
+  const orderId = cleanText(body.orderId, 40);
+
+  if (!isDbConfigured()) {
+    sendJson(req, res, 200, { ok: true, savedToStore: false });
+    return;
+  }
+
+  const lookup = await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&select=*&limit=1");
+  if (!lookup.ok) {
+    console.error("Supabase order lookup failed:", lookup.status, JSON.stringify(lookup.data));
+    sendJson(req, res, 502, { ok: false, code: "db_error", error: "Could not reach order database. Please cancel on WhatsApp." });
+    return;
+  }
+  const order = Array.isArray(lookup.data) ? lookup.data[0] : null;
+  if (!order) {
+    // Order only existed on customer's device — let local cancellation proceed
+    sendJson(req, res, 404, { ok: false, code: "not_found", savedToStore: false, error: "Order is not in the boutique database yet." });
+    return;
+  }
+
+  const authUser = await verifyUserToken(req);
+  const ownerByAccount = canUserAccessOrder(authUser, order);
+  const phoneGiven = last10Digits(body.phone);
+  const phoneMatches = phoneGiven.length === 10 && phoneGiven === last10Digits(order.customer && order.customer.phone);
+  if (!ownerByAccount && !phoneMatches) {
+    sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Could not verify this order. Please cancel by messaging us on WhatsApp." });
+    return;
+  }
+
+  if (order.status === "shipped" || order.status === "delivered") {
+    sendJson(req, res, 409, { ok: false, code: "not_cancellable", error: "This order has already been shipped or delivered. Please message us on WhatsApp for help." });
+    return;
+  }
+  if (order.status === "cancelled") {
+    sendJson(req, res, 200, { ok: true, savedToStore: true, alreadyCancelled: true });
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const updated = await supabaseFetch(
+    "/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&status=in.(placed,confirmed)",
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ status: "cancelled", cancelled_at: nowIso })
+    }
+  );
+
+  if (!updated.ok) {
+    console.error("Supabase order cancel failed:", updated.status, JSON.stringify(updated.data));
+    sendJson(req, res, 502, { ok: false, code: "db_error", error: "Could not update order status. Please cancel on WhatsApp." });
+    return;
+  }
+
+  sendJson(req, res, 200, { ok: true, savedToStore: true });
+}
+
+async function handleDeleteOrder(req, res) {
+  if (!isSameOrigin(req)) {
+    sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Cross-origin request blocked." });
+    return;
+  }
+  if (isRateLimited("delete:" + getClientIp(req), 30, 10 * 60 * 1000)) {
+    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please try again shortly." });
+    return;
+  }
+
+  const body = await readJsonBody(req, 8192);
+  const orderId = cleanText(body.orderId, 40);
+
+  if (!isDbConfigured()) {
+    sendJson(req, res, 200, { ok: true, savedToStore: false });
+    return;
+  }
+
+  const lookup = await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&select=*&limit=1");
+  if (!lookup.ok) {
+    sendJson(req, res, 502, { ok: false, code: "db_error", error: "Could not reach order database." });
+    return;
+  }
+  const order = Array.isArray(lookup.data) ? lookup.data[0] : null;
+  if (!order) {
+    sendJson(req, res, 200, { ok: true, savedToStore: false });
+    return;
+  }
+
+  const authUser = await verifyUserToken(req);
+  const ownerByAccount = canUserAccessOrder(authUser, order);
+  const phoneGiven = last10Digits(body.phone);
+  const phoneMatches = phoneGiven.length === 10 && phoneGiven === last10Digits(order.customer && order.customer.phone);
+  if (!ownerByAccount && !phoneMatches) {
+    sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Could not verify this order." });
+    return;
+  }
+  if (order.status !== "cancelled") {
+    sendJson(req, res, 409, { ok: false, code: "not_cancellable", error: "Only cancelled orders can be removed." });
+    return;
+  }
+
+  await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&status=eq.cancelled", {
+    method: "DELETE"
+  });
+  sendJson(req, res, 200, { ok: true });
+}
+
+async function handleMyOrders(req, res) {
+  const authUser = await verifyUserToken(req);
+  if (!authUser) {
+    sendJson(req, res, 401, { ok: false, error: "Your sign-in session has expired. Please verify your email again." });
+    return;
+  }
+  if (!isDbConfigured()) {
+    sendJson(req, res, 503, { ok: false, error: "Order database is not configured." });
+    return;
+  }
+  const filters = [];
+  filters.push("user_id.eq." + encodeURIComponent(authUser.id));
+  if (authUser.email && authUser.email_confirmed_at) {
+    const cleanEmail = String(authUser.email).toLowerCase().replace(/[^a-z0-9._%+-@]/g, "");
+    if (cleanEmail) filters.push("customer_email.eq." + cleanEmail);
+  }
+  const query = "/rest/v1/customer_orders?or=(" + filters.join(",") + ")&order=created_at.desc&limit=50";
+  const result = await supabaseFetch(query);
+  if (!result.ok) {
+    console.error("Supabase my-orders query failed:", result.status, JSON.stringify(result.data));
+    sendJson(req, res, 502, { ok: false, error: "Could not load synced orders right now." });
+    return;
+  }
+  sendJson(req, res, 200, { ok: true, orders: Array.isArray(result.data) ? result.data : [] });
+}
+
+async function handleAdminLogin(req, res) {
+  if (!isSameOrigin(req)) {
+    sendJson(req, res, 403, { ok: false, error: "Cross-origin request blocked." });
+    return;
+  }
+  const ip = getClientIp(req);
+  if (isRateLimited("admin-login:" + ip, 10, 15 * 60 * 1000)) {
+    sendJson(req, res, 429, { ok: false, error: "Too many sign-in attempts. Please wait 15 minutes and try again." });
+    return;
+  }
+  if (!getAdminPassword()) {
+    sendJson(req, res, 503, { ok: false, error: "Admin password is not set yet. Add ADMIN_PASSWORD in your Render environment variables, then redeploy." });
+    return;
+  }
+  const body = await readJsonBody(req, 4096);
+  const password = String(body.password || "");
+  if (!password || !safeEqualStrings(password, getAdminPassword())) {
+    sendJson(req, res, 401, { ok: false, error: "Incorrect password. Please try again." });
+    return;
+  }
+  sendJson(req, res, 200, Object.assign({ ok: true }, createAdminToken()));
+}
+
+async function handleAdminOrders(req, res) {
+  if (!isAdminRequest(req)) {
+    sendJson(req, res, 401, { ok: false, error: "Your admin session expired or is invalid. Please sign in again." });
+    return;
+  }
+  if (!isDbConfigured()) {
+    sendJson(req, res, 200, {
+      ok: true,
+      dbConfigured: false,
+      orders: [],
+      error: "Supabase database is not connected yet. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on Render and run supabase-schema.sql."
+    });
+    return;
+  }
+  const result = await supabaseFetch("/rest/v1/customer_orders?select=*&order=created_at.desc&limit=300");
+  if (!result.ok) {
+    console.error("Supabase admin orders query failed:", result.status, JSON.stringify(result.data));
+    sendJson(req, res, 502, {
+      ok: false,
+      dbConfigured: true,
+      error: "Database query failed. Make sure you ran the latest supabase-schema.sql in your Supabase SQL Editor."
+    });
+    return;
+  }
+  const orders = Array.isArray(result.data) ? result.data : [];
+  const stats = { total: orders.length, placed: 0, confirmed: 0, shipped: 0, delivered: 0, cancelled: 0, pendingCodValue: 0 };
+  for (const o of orders) {
+    if (Object.prototype.hasOwnProperty.call(stats, o.status)) stats[o.status] += 1;
+    if (o.status === "placed" || o.status === "confirmed" || o.status === "shipped") {
+      stats.pendingCodValue += Number(o.total) || 0;
+    }
+  }
+  sendJson(req, res, 200, { ok: true, dbConfigured: true, orders, stats });
+}
+
+async function handleAdminUpdateStatus(req, res) {
+  if (!isAdminRequest(req)) {
+    sendJson(req, res, 401, { ok: false, error: "Your admin session expired. Please sign in again." });
+    return;
+  }
+  if (!isDbConfigured()) {
+    sendJson(req, res, 503, { ok: false, error: "Supabase database is not connected." });
+    return;
+  }
+  const body = await readJsonBody(req, 8192);
+  const orderId = cleanText(body.orderId, 40);
+  const status = cleanText(body.status, 20).toLowerCase();
+  if (!orderId || !VALID_STATUSES.includes(status)) {
+    sendJson(req, res, 400, { ok: false, error: "Invalid order ID or status." });
+    return;
+  }
+  const patch = {
+    status,
+    cancelled_at: status === "cancelled" ? new Date().toISOString() : null
+  };
+  const result = await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId), {
+    method: "PATCH",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(patch)
+  });
+  if (!result.ok || !Array.isArray(result.data) || !result.data[0]) {
+    console.error("Supabase admin status update failed:", result.status, JSON.stringify(result.data));
+    sendJson(req, res, 502, { ok: false, error: "Could not update status in the database." });
+    return;
+  }
+  sendJson(req, res, 200, { ok: true, order: result.data[0] });
+}
+
+/* ---------------- Static file serving (strict allowlist) ---------------- */
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".txt": "text/plain; charset=utf-8",
+  ".ico": "image/x-icon"
 };
 
-function isInsideBaseDir(candidate) {
-  const resolved = path.resolve(candidate);
-  return resolved === BASE_DIR || resolved.startsWith(BASE_DIR + path.sep);
+function serveFile(req, res, fullPath, options) {
+  const opts = options || {};
+  fs.stat(fullPath, (err, stat) => {
+    if (err || !stat.isFile()) {
+      sendText(req, res, 404, "Not found");
+      return;
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    const mime = MIME_TYPES[ext] || "application/octet-stream";
+    const headers = baseHeaders({
+      "Content-Type": mime,
+      "Content-Length": stat.size,
+      "Cache-Control": opts.noCache ? "no-cache" : "public, max-age=3600"
+    });
+    if (mime.startsWith("text/html")) {
+      headers["Content-Security-Policy"] = CSP;
+      if (opts.noIndex) headers["X-Robots-Tag"] = "noindex, nofollow";
+    }
+    res.writeHead(200, headers);
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    const stream = fs.createReadStream(fullPath);
+    stream.on("error", () => { if (!res.headersSent) res.writeHead(500); res.end(); });
+    stream.pipe(res);
+  });
 }
 
-function serveStaticFile(res, relPath) {
-  // relPath is the URL path without the leading slash
-  if (relPath === ".env" || relPath.endsWith("/.env")) {
-    res.writeHead(404);
-    res.end("Not found");
+function isSafeImageName(name) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) &&
+    !name.includes("..") &&
+    /\.(jpe?g|png|webp|svg|ico)$/i.test(name);
+}
+
+function handleStatic(req, res, rawPathname) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawPathname);
+  } catch {
+    sendText(req, res, 400, "Bad request: malformed URL encoding");
     return;
   }
-  const fullPath = path.resolve(BASE_DIR, relPath);
-  if (!isInsideBaseDir(fullPath) || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
-    res.writeHead(404);
-    res.end("Not found");
+
+  if (decoded.includes("\0") || decoded.includes("\\") || decoded.split("/").includes("..")) {
+    sendText(req, res, 400, "Bad request");
     return;
   }
-  const ext = path.extname(fullPath).toLowerCase();
-  const mime = MIME_TYPES[ext] || "application/octet-stream";
-  res.writeHead(200, { "Content-Type": mime });
-  fs.createReadStream(fullPath).pipe(res);
+
+  const pathname = decoded.replace(/\/+$/, "") || "/";
+
+  if (pathname === "/" || pathname === "/index.html" || pathname === "/index.htm") {
+    serveFile(req, res, path.join(BASE_DIR, "index.html"), { noCache: true });
+    return;
+  }
+
+  if (pathname === "/JJGB.html" || pathname === "/JJGB") {
+    redirect(req, res, "/", true);
+    return;
+  }
+
+  if (pathname === "/admin" || pathname === "/admin.html") {
+    serveFile(req, res, path.join(BASE_DIR, "admin.html"), { noCache: true, noIndex: true });
+    return;
+  }
+
+  if (pathname === "/robots.txt") {
+    const origin = "https://" + String(req.headers["x-forwarded-host"] || req.headers.host || "localhost").split(",")[0].trim();
+    sendText(req, res, 200, "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: " + origin + "/sitemap.xml\n", "text/plain; charset=utf-8");
+    return;
+  }
+
+  if (pathname === "/sitemap.xml") {
+    const origin = "https://" + String(req.headers["x-forwarded-host"] || req.headers.host || "localhost").split(",")[0].trim();
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + origin + '/</loc></url></urlset>\n';
+    sendText(req, res, 200, xml, "application/xml; charset=utf-8");
+    return;
+  }
+
+  if (pathname === "/favicon.ico") {
+    res.writeHead(204, baseHeaders());
+    res.end();
+    return;
+  }
+
+  const publicRootFiles = {
+    "/styles.css": "styles.css",
+    "/script.js": "script.js",
+    "/admin.js": "admin.js"
+  };
+  if (publicRootFiles[pathname]) {
+    serveFile(req, res, path.join(BASE_DIR, publicRootFiles[pathname]), { noCache: true });
+    return;
+  }
+
+  if (pathname.startsWith("/images/")) {
+    const fileName = pathname.slice("/images/".length);
+    if (!isSafeImageName(fileName)) {
+      sendText(req, res, 404, "Not found");
+      return;
+    }
+    const fullPath = path.resolve(IMAGES_DIR, fileName);
+    if (!fullPath.startsWith(IMAGES_DIR + path.sep)) {
+      sendText(req, res, 403, "Forbidden");
+      return;
+    }
+    serveFile(req, res, fullPath);
+    return;
+  }
+
+  sendText(req, res, 404, "Not found");
 }
 
-function serveIndex(res) {
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-  fs.createReadStream(path.join(BASE_DIR, "index.html")).pipe(res);
-}
-
-/* ---------- request routing ---------- */
-
+/* ---------------- Request router ---------------- */
 const server = http.createServer((req, res) => {
   let url;
   try {
     url = new URL(req.url, "http://localhost");
-  } catch (err) {
-    res.writeHead(400);
+  } catch {
+    res.writeHead(400, baseHeaders());
     res.end();
     return;
   }
   const pathname = url.pathname;
 
-  if (req.method === "GET" && !pathname.startsWith("/api/")) {
-    if (pathname === "/" || pathname.endsWith("/")) {
-      serveIndex(res);
-      return;
+  const handleError = (error) => {
+    if (!error) return;
+    const status = error.status || 500;
+    if (status >= 500) console.error("Request error:", error);
+    if (!res.headersSent) {
+      sendJson(req, res, status, { ok: false, error: error.message || "Internal server error." });
     }
-    const relPath = decodeURIComponent(pathname.slice(1));
-    serveStaticFile(res, relPath);
+  };
+
+  const run = (fn) => {
+    Promise.resolve().then(() => fn(req, res)).catch(handleError);
+  };
+
+  const method = req.method || "GET";
+  const isRead = method === "GET" || method === "HEAD";
+
+  if (pathname.startsWith("/api/")) {
+    if (isRead && pathname === "/api/customer-config") { run(handleCustomerConfig); return; }
+    if (isRead && pathname === "/api/health") { run(handleHealth); return; }
+    if (method === "POST" && pathname === "/api/orders") { run(handleCreateOrder); return; }
+    if (method === "POST" && pathname === "/api/orders/cancel") { run(handleCancelOrder); return; }
+    if (method === "POST" && pathname === "/api/orders/delete") { run(handleDeleteOrder); return; }
+    if (method === "POST" && pathname === "/api/my-orders") { run(handleMyOrders); return; }
+    if (method === "POST" && pathname === "/api/admin/login") { run(handleAdminLogin); return; }
+    if (method === "GET" && pathname === "/api/admin/orders") { run(handleAdminOrders); return; }
+    if (method === "POST" && pathname === "/api/admin/orders/status") { run(handleAdminUpdateStatus); return; }
+
+    sendJson(req, res, 404, { ok: false, error: "Unknown API endpoint." });
     return;
   }
 
-  res.writeHead(404);
-  res.end("Not found");
+  if (isRead) {
+    handleStatic(req, res, pathname);
+    return;
+  }
+
+  sendText(req, res, 405, "Method not allowed", "text/plain; charset=utf-8", { Allow: "GET, HEAD" });
 });
 
 if (require.main === module) {
+  server.on("error", (err) => {
+    if (err && err.code === "EADDRINUSE") {
+      console.error("Port " + PORT + " is already in use. Close the other server or set a different PORT environment variable.");
+    } else {
+      console.error("Server error:", err);
+    }
+    process.exit(1);
+  });
   server.listen(PORT, "0.0.0.0", () => {
-    console.log("JJ Gahanalaya and Bostralaya backend listening on port " + PORT);
+    console.log("JJ Gahanalaya and Bostralaya server listening on port " + PORT);
+    console.log("Storefront: http://localhost:" + PORT + "  |  Owner dashboard: http://localhost:" + PORT + "/admin");
+    if (!getAdminPassword()) console.log("Note: ADMIN_PASSWORD not set — owner dashboard login is disabled until added.");
+    if (!isDbConfigured()) console.log("Note: Supabase service key not set — orders are confirmed via WhatsApp + browser history only.");
   });
 }
 

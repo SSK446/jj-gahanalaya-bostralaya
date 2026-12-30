@@ -1,0 +1,57 @@
+-- JJ Gahanalaya and Bostralaya — customer_orders schema
+-- Run this entire file in your Supabase Dashboard → SQL Editor → New query → Run.
+-- Safe to run on a brand-new project OR on a project that already has an older version of this table.
+--
+-- Security model:
+-- All reads/writes go through our Node server (api.js) using SUPABASE_SERVICE_ROLE_KEY.
+-- Browsers NEVER read/write this table directly (all table privileges for anon/authenticated are revoked).
+-- The public anon key in the browser is used ONLY for Supabase Auth (email OTP verification).
+
+create table if not exists public.customer_orders (
+  order_id text primary key,
+  user_id uuid references auth.users(id) on delete set null,
+  customer_email text,
+  created_at timestamptz not null default now(),
+  items jsonb not null check (jsonb_typeof(items) = 'array'),
+  subtotal integer not null check (subtotal >= 0),
+  shipping integer not null check (shipping >= 0),
+  total integer not null check (total = subtotal + shipping),
+  payment_method text not null default 'Cash on Delivery'
+    check (payment_method = 'Cash on Delivery'),
+  status text not null default 'placed'
+    check (status in ('placed', 'confirmed', 'shipped', 'delivered', 'cancelled')),
+  cancelled_at timestamptz,
+  customer jsonb not null
+);
+
+-- Upgrade existing tables from older versions (guest orders + full status flow)
+alter table public.customer_orders alter column user_id drop not null;
+alter table public.customer_orders alter column customer_email drop not null;
+
+alter table public.customer_orders drop constraint if exists customer_orders_status_check;
+alter table public.customer_orders add constraint customer_orders_status_check
+  check (status in ('placed', 'confirmed', 'shipped', 'delivered', 'cancelled'));
+
+create index if not exists customer_orders_created_at_idx
+  on public.customer_orders (created_at desc);
+create index if not exists customer_orders_status_idx
+  on public.customer_orders (status);
+create index if not exists customer_orders_email_idx
+  on public.customer_orders (lower(customer_email));
+create index if not exists customer_orders_user_id_idx
+  on public.customer_orders (user_id);
+
+-- Lock down direct browser access; only the server (service_role) may access orders.
+revoke all on public.customer_orders from anon;
+revoke all on public.customer_orders from authenticated;
+revoke all on public.customer_orders from public;
+
+alter table public.customer_orders enable row level security;
+
+drop policy if exists "Customers can read own orders" on public.customer_orders;
+drop policy if exists "Customers can create own orders" on public.customer_orders;
+drop policy if exists "Customers can update own orders" on public.customer_orders;
+drop policy if exists "Customers can delete own cancelled orders" on public.customer_orders;
+
+-- Note: SUPABASE_SERVICE_ROLE_KEY bypasses RLS and is used ONLY inside api.js on the server.
+-- Never put SUPABASE_SERVICE_ROLE_KEY in index.html, script.js, or any browser file.

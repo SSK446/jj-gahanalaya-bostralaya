@@ -1,13 +1,50 @@
-/* JJ Gahanalaya and Bostralaya — interactions */
+/* JJ Gahanalaya and Bostralaya — storefront interactions */
 (function () {
   "use strict";
 
+  /* =====================================================================
+     STORE CONFIG — EDIT YOUR SHOP DETAILS HERE (this is the only place!)
+     ---------------------------------------------------------------------
+     • whatsapp    : Your WhatsApp number (10 digits is fine, or 91 + number).
+     • phoneDisplay: Text shown for "Call us" (leave "" to auto-format from WhatsApp).
+     • email       : Your shop email. Leave "" to hide email links (WhatsApp is used).
+     • addressLines / hoursLines : Shown in the Visit Us section.
+     • mapsUrl     : Optional Google Maps place link. Leave "" to auto-create a
+                     Google Maps search link from addressLines.
+     • instagramUrl / facebookUrl : Leave "" to hide those links until added.
+     • freeShipping / shippingFee : Delivery rules (also used to validate orders on server).
+     ===================================================================== */
+  const STORE_CONFIG = {
+    whatsapp: "919864012345",
+    phoneDisplay: "",
+    email: "",
+    addressLines: [
+      "12 Bharalu Road, Paltan Bazaar",
+      "Guwahati, Assam 781008"
+    ],
+    hoursLines: [
+      "Tuesday – Saturday · 10:30am – 7pm",
+      "Sunday · 11am – 5pm · Monday closed"
+    ],
+    mapsUrl: "",
+    instagramUrl: "",
+    facebookUrl: "",
+    freeShipping: 10000,
+    shippingFee: 150,
+    policies: {
+      delivery: "Cash on Delivery across India (free delivery on orders above ₹10,000, else ₹150). Placing an order opens WhatsApp with your order details pre-filled — press Send so we receive it right away. We confirm availability and dispatch on WhatsApp or by phone before shipping. Typical delivery is 3–7 business days within Assam and 5–10 business days for the rest of India.",
+      stitching: "Each Mekhela Sador includes an unstitched blouse piece. Sizes XS–XL refer to blouse measurements — see the Size Guide on any Mekhela Sador. Need help with measurements, blouse stitching or paari border choices? Message us on WhatsApp and we will guide you personally. Jewellery (gohona) is Free Size.",
+      returns: "Please check your order in front of the delivery person. In case of a wrong item or manufacturing defect, contact us on WhatsApp within 48 hours of delivery with an unboxing photo/video and we will arrange a replacement or exchange. As handloom textiles and meenakari gohona are delicate items, returns on used/washed pieces cannot be accepted. Please message us before cancelling an order that has already been dispatched.",
+      privacy: "Your name, phone number and delivery address are used only to process and deliver your orders and contact you about them. Orders on this browser are saved on your own device so you can track them — use 'Clear history on this device' in the Orders section on a shared phone or computer. Optional email sign-in is handled securely by Supabase, and we never ask for card or banking passwords."
+    }
+  };
+
   const STORAGE_KEY = "jj_gahanalaya_bag_v1";
   const ORDERS_KEY = "jj_gahanalaya_orders_v1";
-  const FREE_SHIPPING = 10000;
-  const SHIPPING_FEE = 150;
-  const WHATSAPP_NUMBER = "919864012345"; // Placeholder: replace with your WhatsApp number (country code, digits only)
+  const PROFILE_KEY = "jj_gahanalaya_profile_v1";
   const STORE_NAME = "JJ Gahanalaya and Bostralaya";
+
+  window.JJ_STORE_CONFIG = STORE_CONFIG;
 
   const inr = new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 0
@@ -15,8 +52,8 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const formatPrice = (amount) => inr.format(Number(amount));
-  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({
+  const formatPrice = (amount) => inr.format(Number(amount) || 0);
+  const escapeHtml = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[ch]));
   const escapeAttr = escapeHtml;
@@ -33,11 +70,26 @@
   const cartCount = $("#cartCount");
   const cartTitleCount = $("#cartTitleCount");
   const cartSubtotal = $("#cartSubtotal");
+  const cartShippingCost = $("#cartShippingCost");
+  const cartTotal = $("#cartTotal");
   const shippingNote = $("#shippingNote");
   const checkoutBtn = $("#checkoutBtn");
   const cartWhatsapp = $("#cartWhatsapp");
   const whatsappFloat = $("#whatsappFloat");
   const ordersList = $("#ordersList");
+  const ordersEmpty = $("#ordersEmpty");
+  const ordersStorageNote = $("#ordersStorageNote");
+  const clearOrdersBtn = $("#clearOrdersBtn");
+  const customerAuthForm = $("#customerAuthForm");
+  const customerEmail = $("#customerEmail");
+  const sendCustomerOtpBtn = $("#sendCustomerOtpBtn");
+  const customerOtpRow = $("#customerOtpRow");
+  const customerOtp = $("#customerOtp");
+  const verifyCustomerOtpBtn = $("#verifyCustomerOtpBtn");
+  const customerAuthMessage = $("#customerAuthMessage");
+  const customerSignedIn = $("#customerSignedIn");
+  const customerEmailDisplay = $("#customerEmailDisplay");
+  const customerSignOutBtn = $("#customerSignOutBtn");
   const toast = $("#toast");
 
   const detailOverlay = $("#detailOverlay");
@@ -49,16 +101,19 @@
   const detailTitle = $("#detailTitle");
   const detailPrice = $("#detailPrice");
   const detailDescription = $("#detailDescription");
+  const detailSizeLabel = $("#detailSizeLabel");
   const detailSizes = $("#detailSizes");
   const sizeError = $("#sizeError");
+  const sizeGuideOpen = $("#sizeGuideOpen");
   const detailQty = $("#detailQty");
+  const detailQtyDec = $("#detailQtyDec");
+  const detailQtyInc = $("#detailQtyInc");
   const detailAdd = $("#detailAdd");
   const detailList = $("#detailList");
   const detailWhatsapp = $("#detailWhatsapp");
 
   const sizeOverlay = $("#sizeOverlay");
   const sizeModal = $("#sizeModal");
-  const sizeGuideOpen = $("#sizeGuideOpen");
   const sizeGuideClose = $("#sizeGuideClose");
 
   const codOverlay = $("#codOverlay");
@@ -73,24 +128,158 @@
   const codBackBtn = $("#codBackBtn");
   const codOrderId = $("#codOrderId");
   const codOrderTotal = $("#codOrderTotal");
+  const codOrderStorageMessage = $("#codOrderStorageMessage");
   const codWhatsappLink = $("#codWhatsappLink");
   const codContinueBtn = $("#codContinueBtn");
+  const codEmailInput = $("#codEmail");
+  const codSaveDetails = $("#codSaveDetails");
 
-  let bag = loadBag();
+  const modalSiblings = [header, $("main"), $(".footer"), whatsappFloat].filter(Boolean);
+
+  let bag = [];
   let currentProduct = null;
   let selectedSize = "";
   let detailQtyValue = 1;
   let lastOrder = null;
-  let toastTimer;
-  let lastFocus = null;
+  let localOrders = [];
+  let customerOrders = [];
+  let supabaseClient = null;
+  let authSession = null;
+  let customerAuthReady = false;
+  let orderSubmissionInProgress = false;
+  let toastTimer = null;
+  const openLayers = [];
 
-  /* ---------- Bag & order storage ---------- */
+  /* =====================================================================
+     Store config helpers
+     ===================================================================== */
+  function cleanWhatsappDigits() {
+    let digits = String(STORE_CONFIG.whatsapp || "").replace(/\D/g, "");
+    if (digits.startsWith("00")) digits = digits.slice(2);
+    if (digits.length === 10) digits = "91" + digits;
+    return digits;
+  }
+
+  function whatsappUrl(message) {
+    const base = "https://wa.me/" + cleanWhatsappDigits();
+    return message ? base + "?text=" + encodeURIComponent(message) : base;
+  }
+
+  function phoneDisplayText() {
+    if (STORE_CONFIG.phoneDisplay && STORE_CONFIG.phoneDisplay.trim()) return STORE_CONFIG.phoneDisplay.trim();
+    const digits = cleanWhatsappDigits();
+    if (digits.length === 12 && digits.startsWith("91")) {
+      return "+91 " + digits.slice(2, 7) + " " + digits.slice(7);
+    }
+    return "+" + digits;
+  }
+
+  function defaultGreeting() {
+    return "Hello " + STORE_NAME + "! I would like to enquire about your Mekhela Sador and Assamese gohona.";
+  }
+
+  function applyStoreConfig() {
+    $$("[data-shipping-threshold]").forEach((el) => {
+      el.textContent = formatPrice(STORE_CONFIG.freeShipping);
+    });
+    $$("[data-store-address]").forEach((el) => {
+      el.innerHTML = STORE_CONFIG.addressLines.map(escapeHtml).join("<br />");
+    });
+    $$("[data-store-hours]").forEach((el) => {
+      el.innerHTML = STORE_CONFIG.hoursLines.map(escapeHtml).join("<br />");
+    });
+    $$("[data-store-phone]").forEach((el) => {
+      el.href = "tel:+" + cleanWhatsappDigits();
+      el.textContent = phoneDisplayText();
+    });
+    $$("[data-store-whatsapp]").forEach((el) => {
+      el.href = whatsappUrl(el.dataset.waMessage || defaultGreeting());
+    });
+    $$("[data-store-email]").forEach((el) => {
+      const email = String(STORE_CONFIG.email || "").trim();
+      el.hidden = !email;
+      if (email) {
+        el.href = "mailto:" + email;
+        el.textContent = email;
+      } else {
+        el.removeAttribute("href");
+      }
+    });
+    $$("[data-store-social]").forEach((el) => {
+      const key = el.dataset.storeSocial === "facebook" ? "facebookUrl" : "instagramUrl";
+      const url = String(STORE_CONFIG[key] || "").trim();
+      el.hidden = !url;
+      if (url) el.href = url;
+      else el.removeAttribute("href");
+    });
+    const directionsBtn = $("#directionsBtn");
+    if (directionsBtn) {
+      const addressQuery = STORE_CONFIG.addressLines.join(", ");
+      directionsBtn.href = STORE_CONFIG.mapsUrl && STORE_CONFIG.mapsUrl.trim()
+        ? STORE_CONFIG.mapsUrl.trim()
+        : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addressQuery);
+    }
+    $$("[data-policy]").forEach((el) => {
+      const text = STORE_CONFIG.policies[el.dataset.policy];
+      if (typeof text === "string") el.textContent = text;
+    });
+    $$("[data-admin-link]").forEach((el) => {
+      if (location.protocol === "file:") el.href = "admin.html";
+    });
+  }
+
+  /* =====================================================================
+     Catalog lookup from rendered product cards
+     ===================================================================== */
+  function buildProductIndex() {
+    const map = new Map();
+    $$(".product").forEach((card) => {
+      const id = card.dataset.id;
+      if (!id) return;
+      map.set(id, {
+        id,
+        name: card.dataset.name || "",
+        price: Number(card.dataset.price) || 0,
+        image: card.dataset.image || "",
+        sizes: (card.dataset.sizes || "Free Size").split(",").map((s) => s.trim()).filter(Boolean)
+      });
+    });
+    return map;
+  }
+
+  const catalogIndex = buildProductIndex();
+
+  function findCatalogProduct(id, name) {
+    if (id && catalogIndex.has(id)) return catalogIndex.get(id);
+    if (name) {
+      for (const product of catalogIndex.values()) {
+        if (product.name === name) return product;
+      }
+    }
+    return null;
+  }
+
+  /* =====================================================================
+     Bag storage & rendering
+     ===================================================================== */
   function loadBag() {
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      return Array.isArray(parsed)
-        ? parsed.filter((item) => item && typeof item.key === "string" && Number(item.qty) > 0)
-        : [];
+      if (!Array.isArray(parsed)) return [];
+      const result = [];
+      parsed.forEach((item) => {
+        if (!item || typeof item !== "object") return;
+        const product = findCatalogProduct(item.id, item.name);
+        if (!product) return;
+        let size = typeof item.size === "string" ? item.size.trim() : "";
+        if (!product.sizes.includes(size)) size = product.sizes[0] || "Free Size";
+        const qty = Math.min(10, Math.max(1, Math.floor(Number(item.qty) || 1)));
+        const key = product.id + "::" + size;
+        const existing = result.find((entry) => entry.key === key);
+        if (existing) existing.qty = Math.min(10, existing.qty + qty);
+        else result.push({ key, id: product.id, name: product.name, price: product.price, image: product.image, size, qty });
+      });
+      return result;
     } catch {
       return [];
     }
@@ -100,85 +289,27 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bag)); } catch { /* storage unavailable */ }
   }
 
-  function saveOrder(order) {
-    try {
-      const existing = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-      const orders = Array.isArray(existing) ? existing : [];
-      orders.unshift(order);
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders.slice(0, 20)));
-    } catch { /* storage unavailable */ }
-  }
-
   function subtotal() {
     return bag.reduce((sum, item) => sum + item.price * item.qty, 0);
   }
 
   function shippingFor(amount) {
-    return amount === 0 || amount >= FREE_SHIPPING ? 0 : SHIPPING_FEE;
+    return amount === 0 || amount >= STORE_CONFIG.freeShipping ? 0 : STORE_CONFIG.shippingFee;
   }
 
-  /* ---------- WhatsApp helpers ---------- */
-  function whatsappUrl(message) {
-    return "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message);
-  }
-
-  function bagMessage(customer, paymentMethod) {
-    const lines = ["*" + STORE_NAME + "*", "", "*Order Details*"];
-    bag.forEach((item, index) => {
-      lines.push((index + 1) + ". " + item.name + " (Size: " + item.size + ") × " + item.qty + " — " + formatPrice(item.price * item.qty));
-    });
-    const sub = subtotal();
-    const ship = shippingFor(sub);
-    lines.push("", "Subtotal: " + formatPrice(sub));
-    lines.push("Delivery: " + (ship === 0 ? "Free" : formatPrice(ship)));
-    lines.push("*Total: " + formatPrice(sub + ship) + "*");
-    lines.push("Payment: " + (paymentMethod || "Cash on Delivery"));
-    if (customer) {
-      lines.push("", "*Delivery Details*");
-      lines.push("Name: " + customer.name);
-      lines.push("Phone: " + customer.phone);
-      lines.push("Address: " + customer.address + ", " + customer.city + " - " + customer.pincode);
-      if (customer.notes) lines.push("Notes: " + customer.notes);
-      lines.push("Order ID: " + customer.orderId);
-    }
-    lines.push("", "Please confirm my order. Thank you!");
-    return lines.join("\n");
-  }
-
-  function updateWhatsappFloat() {
-    let message;
-    if (bag.length) {
-      const payMethod = (lastOrder && lastOrder.paymentMethod) || "Cash on Delivery";
-      message = bagMessage(null, payMethod);
-    } else {
-      message = "Hello " + STORE_NAME + "! I would like to enquire about your Mekhela Sador and Assamese gohona.";
-    }
-    const url = whatsappUrl(message);
-    whatsappFloat.href = url;
-    cartWhatsapp.href = url;
-    whatsappFloat.setAttribute("aria-label", bag.length ? "Order bag on WhatsApp" : "Chat with us on WhatsApp");
-  }
-
-  /* ---------- Bag rendering ---------- */
   function addToBag(product, size, qty) {
-    const key = product.id + "::" + size;
+    const catalog = findCatalogProduct(product.id) || product;
+    const validSize = catalog.sizes.includes(size) ? size : catalog.sizes[0];
+    const key = catalog.id + "::" + validSize;
     const existing = bag.find((item) => item.key === key);
     if (existing) {
-      existing.qty += qty;
+      existing.qty = Math.min(10, existing.qty + qty);
     } else {
-      bag.push({
-        key,
-        id: product.id,
-        name: product.name,
-        price: Number(product.price),
-        image: product.image,
-        size,
-        qty
-      });
+      bag.push({ key, id: catalog.id, name: catalog.name, price: catalog.price, image: catalog.image, size: validSize, qty: Math.min(10, qty) });
     }
     saveBag();
     renderBag();
-    showToast(product.name + " (" + size + ") added to your bag");
+    showToast(catalog.name + " (" + validSize + ") added to your bag");
   }
 
   function changeQty(key, delta) {
@@ -186,6 +317,7 @@
     if (!item) return;
     item.qty += delta;
     if (item.qty <= 0) bag = bag.filter((entry) => entry.key !== key);
+    item.qty = Math.min(10, item.qty);
     saveBag();
     renderBag();
   }
@@ -224,9 +356,9 @@
             </div>
             <div class="cart-item__controls">
               <div class="qty" aria-label="Quantity for ${escapeAttr(item.name)}">
-                <button type="button" data-action="dec" data-key="${escapeAttr(item.key)}" aria-label="Decrease quantity">−</button>
+                <button type="button" data-action="dec" data-key="${escapeAttr(item.key)}" aria-label="Decrease quantity" ${item.qty <= 1 ? "disabled" : ""}>−</button>
                 <span>${item.qty}</span>
-                <button type="button" data-action="inc" data-key="${escapeAttr(item.key)}" aria-label="Increase quantity">+</button>
+                <button type="button" data-action="inc" data-key="${escapeAttr(item.key)}" aria-label="Increase quantity" ${item.qty >= 10 ? "disabled" : ""}>+</button>
               </div>
               <button class="cart-item__remove" type="button" data-action="remove" data-key="${escapeAttr(item.key)}">Remove</button>
             </div>
@@ -236,28 +368,95 @@
 
       shippingNote.textContent = ship === 0
         ? "Free delivery across India unlocked — thank you!"
-        : "Add " + formatPrice(FREE_SHIPPING - sub) + " more for free delivery (otherwise " + formatPrice(SHIPPING_FEE) + ").";
+        : "Add " + formatPrice(STORE_CONFIG.freeShipping - sub) + " more for free delivery.";
       cartSubtotal.textContent = formatPrice(sub);
+      cartShippingCost.textContent = ship === 0 ? "Free" : formatPrice(ship);
+      cartTotal.textContent = formatPrice(sub + ship);
       cartFooter.hidden = false;
     }
     updateWhatsappFloat();
   }
 
-  /* ---------- Layer management ---------- */
+  /* =====================================================================
+     WhatsApp messages
+     ===================================================================== */
+  function buildOrderMessage(order) {
+    const lines = ["*" + STORE_NAME + "*", "", "*New Cash on Delivery Order*"];
+    order.items.forEach((item, index) => {
+      lines.push((index + 1) + ". " + item.name + " (Size: " + item.size + ") × " + item.qty + " — " + formatPrice(item.price * item.qty));
+    });
+    lines.push("", "Subtotal: " + formatPrice(order.subtotal));
+    lines.push("Delivery: " + (order.shipping === 0 ? "Free" : formatPrice(order.shipping)));
+    lines.push("*Total to pay on delivery: " + formatPrice(order.total) + "*");
+    lines.push("Payment: Cash on Delivery");
+    if (order.customer) {
+      lines.push("", "*Delivery Details*");
+      lines.push("Name: " + order.customer.name);
+      lines.push("Phone: " + order.customer.phone);
+      lines.push("Address: " + order.customer.address + ", " + order.customer.city + " - " + order.customer.pincode);
+      if (order.customer.email) lines.push("Email: " + order.customer.email);
+      if (order.customer.notes) lines.push("Notes: " + order.customer.notes);
+    }
+    lines.push("Order ID: " + order.orderId);
+    lines.push("", "Please confirm my order and delivery date. Thank you!");
+    return lines.join("\n");
+  }
+
+  function buildCancelMessage(order) {
+    return [
+      "Hello " + STORE_NAME + "!",
+      "I would like to *CANCEL* my Cash on Delivery order.",
+      "Order ID: " + order.orderId,
+      "Name: " + ((order.customer && order.customer.name) || "-"),
+      "Phone: " + ((order.customer && order.customer.phone) || "-"),
+      "Amount: " + formatPrice(order.total),
+      "Please confirm cancellation. Thank you."
+    ].join("\n");
+  }
+
+  function updateWhatsappFloat() {
+    let message;
+    if (bag.length) {
+      const sub = subtotal();
+      const ship = shippingFor(sub);
+      message = "Hello " + STORE_NAME + "! I'd like to order:\n" +
+        bag.map((item, i) => (i + 1) + ". " + item.name + " (" + item.size + ") × " + item.qty).join("\n") +
+        "\nSubtotal: " + formatPrice(sub) + "\nDelivery: " + (ship === 0 ? "Free" : formatPrice(ship)) +
+        "\nTotal: " + formatPrice(sub + ship) + " (Cash on Delivery)";
+    } else {
+      message = defaultGreeting();
+    }
+    const url = whatsappUrl(message);
+    whatsappFloat.href = url;
+    cartWhatsapp.href = url;
+    whatsappFloat.setAttribute("aria-label", bag.length ? "Order bag on WhatsApp" : "Chat with us on WhatsApp");
+  }
+
+  /* =====================================================================
+     Layer (modal / drawer) management, focus trap & inert background
+     ===================================================================== */
   function syncBodyScroll() {
-    const anyOpen = !cartDrawer.hidden || !productModal.hidden || !sizeModal.hidden ||
-      !codModal.hidden || !mobileNav.hidden;
+    const anyOpen = openLayers.length > 0 || !mobileNav.hidden;
     document.body.classList.toggle("no-scroll", anyOpen);
   }
 
-  function rememberFocus() { lastFocus = document.activeElement; }
-  function restoreFocus() {
-    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
-    lastFocus = null;
+  function syncInert() {
+    const lock = openLayers.length > 0;
+    modalSiblings.forEach((el) => {
+      if (lock) el.setAttribute("inert", "");
+      else el.removeAttribute("inert");
+    });
   }
 
-  function showLayer(el, overlay) {
-    rememberFocus();
+  function showLayer(el, overlay, closeFn, initialFocus, options) {
+    const opts = options || {};
+    const existingIndex = openLayers.findIndex((entry) => entry.el === el);
+    if (existingIndex !== -1) openLayers.splice(existingIndex, 1);
+    let returnFocusEl = opts.returnFocus || document.activeElement;
+    if (!opts.returnFocus && returnFocusEl && returnFocusEl.closest("#productModal, #cartDrawer, #codModal, #mobileNav")) {
+      returnFocusEl = cartToggle;
+    }
+    openLayers.push({ el, overlay, closeFn, returnFocus: returnFocusEl });
     el.hidden = false;
     if (overlay) overlay.hidden = false;
     requestAnimationFrame(() => {
@@ -265,37 +464,46 @@
       if (overlay) overlay.classList.add("is-open");
     });
     syncBodyScroll();
+    syncInert();
+    if (initialFocus && typeof initialFocus.focus === "function") initialFocus.focus();
   }
 
-  function hideLayer(el, overlay) {
+  function hideLayer(el, overlay, options) {
+    const opts = options || {};
+    const index = openLayers.findIndex((entry) => entry.el === el);
+    const removed = index !== -1 ? openLayers.splice(index, 1)[0] : null;
     el.classList.remove("is-open");
     if (overlay) overlay.classList.remove("is-open");
     setTimeout(() => {
       if (!el.classList.contains("is-open")) {
         el.hidden = true;
         if (overlay) overlay.hidden = true;
-        syncBodyScroll(); // fix: always release page scrolling after close
       }
-    }, 400);
-    restoreFocus();
-  }
-
-  function openCart() {
-    closeMobileNav();
-    showLayer(cartDrawer, cartOverlay);
-    cartToggle.setAttribute("aria-expanded", "true");
-    cartClose.focus();
-  }
-
-  function closeCart() {
-    hideLayer(cartDrawer, cartOverlay);
-    cartToggle.setAttribute("aria-expanded", "false");
-  }
-
-  function closeMobileNav() {
-    mobileNav.hidden = true;
-    menuToggle.setAttribute("aria-expanded", "false");
+      syncBodyScroll();
+      syncInert();
+    }, 380);
     syncBodyScroll();
+    syncInert();
+
+    if (!opts.skipFocusRestore) {
+      const top = openLayers[openLayers.length - 1];
+      const returnTarget = removed && removed.returnFocus;
+      const canFocusReturn = returnTarget && document.contains(returnTarget) && !returnTarget.disabled &&
+        typeof returnTarget.focus === "function";
+      if (top) {
+        if (canFocusReturn && top.el.contains(returnTarget)) returnTarget.focus();
+        else top.el.focus();
+      } else if (canFocusReturn && !returnTarget.closest("[hidden], #cartDrawer, #productModal, #codModal")) {
+        returnTarget.focus();
+      } else {
+        cartToggle.focus();
+      }
+    }
+  }
+
+  function getFocusable(container) {
+    return $$('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])', container)
+      .filter((el) => !el.hidden && el.getClientRects().length > 0);
   }
 
   function showToast(message) {
@@ -306,10 +514,53 @@
     toastTimer = setTimeout(() => {
       toast.classList.remove("is-visible");
       setTimeout(() => { toast.hidden = true; }, 260);
-    }, 2800);
+    }, 3200);
   }
 
-  /* ---------- Product detail ---------- */
+  /* =====================================================================
+     Mobile navigation
+     ===================================================================== */
+  function updateMobileNavPosition() {
+    if (header) {
+      const bottom = Math.max(0, Math.round(header.getBoundingClientRect().bottom));
+      mobileNav.style.setProperty("--mobile-nav-top", bottom + "px");
+    }
+  }
+
+  function openMobileNav() {
+    updateMobileNavPosition();
+    mobileNav.hidden = false;
+    menuToggle.setAttribute("aria-expanded", "true");
+    menuToggle.setAttribute("aria-label", "Close menu");
+    syncBodyScroll();
+  }
+
+  function closeMobileNav() {
+    mobileNav.hidden = true;
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute("aria-label", "Open menu");
+    syncBodyScroll();
+  }
+
+  /* =====================================================================
+     Cart & product modals
+     ===================================================================== */
+  function openCart() {
+    closeMobileNav();
+    showLayer(cartDrawer, cartOverlay, closeCart, cartClose);
+    cartToggle.setAttribute("aria-expanded", "true");
+  }
+
+  function closeCart(options) {
+    hideLayer(cartDrawer, cartOverlay, options);
+    cartToggle.setAttribute("aria-expanded", "false");
+  }
+
+  function updateDetailAddLabel() {
+    if (!currentProduct) return;
+    detailAdd.textContent = "Add to Bag · " + formatPrice(currentProduct.price * detailQtyValue);
+  }
+
   function openDetail(card) {
     closeMobileNav();
     currentProduct = {
@@ -328,82 +579,122 @@
     detailTitle.textContent = currentProduct.name;
     detailPrice.textContent = formatPrice(currentProduct.price);
     detailDescription.textContent = currentProduct.description;
-    detailList.innerHTML = currentProduct.details
-      .map((line) => "<li>" + escapeHtml(line) + "</li>").join("");
+    detailList.innerHTML = currentProduct.details.map((line) => "<li>" + escapeHtml(line) + "</li>").join("");
 
     const gallery = currentProduct.gallery;
-    detailImage.src = gallery[0];
+    detailImage.src = gallery[0] || currentProduct.image;
     detailImage.alt = currentProduct.name;
-    detailThumbs.innerHTML = gallery.map((src, index) => `
-      <button type="button" class="${index === 0 ? "is-active" : ""}" data-src="${escapeAttr(src)}" aria-label="View photo ${index + 1} of ${escapeHtml(currentProduct.name)}">
-        <img src="${escapeAttr(src)}" alt="" />
-      </button>
-    `).join("");
-    detailThumbs.querySelectorAll("button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        detailThumbs.querySelectorAll("button").forEach((b) => b.classList.remove("is-active"));
-        btn.classList.add("is-active");
-        detailImage.src = btn.dataset.src;
-      });
-    });
+    if (gallery.length > 1) {
+      detailThumbs.hidden = false;
+      detailThumbs.innerHTML = gallery.map((src, index) => `
+        <button type="button" class="${index === 0 ? "is-active" : ""}" data-src="${escapeAttr(src)}" aria-label="View photo ${index + 1} of ${escapeHtml(currentProduct.name)}">
+          <img src="${escapeAttr(src)}" alt="" />
+        </button>
+      `).join("");
+    } else {
+      detailThumbs.hidden = true;
+      detailThumbs.innerHTML = "";
+    }
 
     const freeSize = currentProduct.sizes.length === 1 && /free/i.test(currentProduct.sizes[0]);
     selectedSize = freeSize ? currentProduct.sizes[0] : "";
+    sizeGuideOpen.hidden = freeSize;
+    detailSizeLabel.textContent = freeSize ? "Size" : "Select Size";
     sizeError.hidden = true;
     detailSizes.innerHTML = currentProduct.sizes.map((size) => `
       <button type="button" class="size-option ${size === selectedSize ? "is-selected" : ""}"
         data-size="${escapeAttr(size)}" aria-pressed="${size === selectedSize}">${escapeHtml(size)}</button>
     `).join("");
-    detailSizes.querySelectorAll(".size-option").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        selectedSize = btn.dataset.size;
-        detailSizes.querySelectorAll(".size-option").forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle("is-selected", active);
-          b.setAttribute("aria-pressed", String(active));
-        });
-        sizeError.hidden = true;
-        updateDetailWhatsapp();
-      });
-    });
 
     detailQtyValue = 1;
     detailQty.textContent = "1";
-    detailAdd.textContent = "Add to Bag · " + formatPrice(currentProduct.price);
+    updateDetailAddLabel();
     updateDetailWhatsapp();
-    showLayer(productModal, detailOverlay);
-    detailClose.focus();
+    showLayer(productModal, detailOverlay, closeDetail, detailClose);
   }
 
   function updateDetailWhatsapp() {
     if (!currentProduct) return;
     const sizeText = selectedSize ? " (Size: " + selectedSize + ")" : "";
     const msg = "Hello " + STORE_NAME + "! I'd like to know more about *" + currentProduct.name +
-      "*" + sizeText + " — " + formatPrice(currentProduct.price) + ". Is Cash on Delivery available?";
+      "*" + sizeText + " — " + formatPrice(currentProduct.price) + ". Is Cash on Delivery available? Please also confirm metal/fabric details.";
     detailWhatsapp.href = whatsappUrl(msg);
   }
 
-  function closeDetail() {
-    hideLayer(productModal, detailOverlay);
+  function closeDetail(options) {
+    hideLayer(productModal, detailOverlay, options);
   }
 
   function openSizeGuide() {
-    showLayer(sizeModal, sizeOverlay);
-    sizeGuideClose.focus();
+    showLayer(sizeModal, sizeOverlay, closeSizeGuide, sizeGuideClose);
   }
 
-  function closeSizeGuide() {
-    hideLayer(sizeModal, sizeOverlay);
+  function closeSizeGuide(options) {
+    hideLayer(sizeModal, sizeOverlay, options);
   }
 
-  /* ---------- COD checkout ---------- */
+  /* =====================================================================
+     Guest COD checkout — WhatsApp + owner dashboard sync
+     ===================================================================== */
+  function normalizeIndianPhone(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+    else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+    return digits;
+  }
+
+  function generateOrderId() {
+    const d = new Date();
+    const date = "" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = new Uint8Array(6);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    const suffix = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+    return "JJ-" + date + "-" + suffix;
+  }
+
+  function fetchWithTimeout(url, options, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs || 9000);
+    return fetch(url, Object.assign({}, options || {}, { signal: controller.signal }))
+      .finally(() => clearTimeout(timer));
+  }
+
+  function readSavedProfile() {
+    try {
+      return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+    } catch {
+      return null;
+    }
+  }
+
+  function prefillCodForm() {
+    const saved = readSavedProfile();
+    if (saved) {
+      $("#codName").value = saved.name || "";
+      $("#codPhone").value = saved.phone || "";
+      $("#codAddress").value = saved.address || "";
+      $("#codCity").value = saved.city || "";
+      $("#codPincode").value = saved.pincode || "";
+      codEmailInput.value = saved.email || "";
+      codSaveDetails.checked = true;
+    } else {
+      codForm.reset();
+      codSaveDetails.checked = false;
+      const knownEmail = (authSession && authSession.user && authSession.user.email) || customerEmail.value.trim();
+      if (knownEmail) codEmailInput.value = knownEmail;
+    }
+  }
+
   function openCod() {
     if (bag.length === 0) {
       showToast("Your bag is empty — add a piece first.");
       return;
     }
-    closeCart();
-    closeDetail();
+    closeCart({ skipFocusRestore: true });
+    closeDetail({ skipFocusRestore: true });
+
     const sub = subtotal();
     const ship = shippingFor(sub);
     codSummary.innerHTML = bag.map((item) => `
@@ -418,29 +709,41 @@
     `;
     codPlaceBtn.textContent = "Place Order · " + formatPrice(sub + ship);
     codFormError.hidden = true;
-    codForm.reset();
+    prefillCodForm();
     codFormView.hidden = false;
     codSuccessView.hidden = true;
-    showLayer(codModal, codOverlay);
-    $("#codName").focus();
+    showLayer(codModal, codOverlay, closeCod, $("#codName"), { returnFocus: cartToggle });
   }
 
-  function closeCod() {
-    hideLayer(codModal, codOverlay);
+  function closeCod(options) {
+    hideLayer(codModal, codOverlay, options);
   }
 
-  function generateOrderId() {
-    const d = new Date();
-    const date = "" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
-    const rand = String(Math.floor(1000 + Math.random() * 9000));
-    return "JJ-" + date + "-" + rand;
+  function orderFromServerShape(data) {
+    return {
+      orderId: data.order_id || data.orderId,
+      date: data.created_at || data.date || new Date().toISOString(),
+      items: Array.isArray(data.items) ? data.items : [],
+      subtotal: Number(data.subtotal) || 0,
+      shipping: Number(data.shipping) || 0,
+      total: Number(data.total) || 0,
+      paymentMethod: data.payment_method || data.paymentMethod || "Cash on Delivery",
+      status: data.status || "placed",
+      cancelledAt: data.cancelled_at || data.cancelledAt || null,
+      customerEmail: data.customer_email || data.customerEmail || "",
+      customer: data.customer || {}
+    };
   }
 
-  function handleCodSubmit(event) {
+  async function handleCodSubmit(event) {
     event.preventDefault();
+    if (orderSubmissionInProgress) return;
+
+    const emailValue = codEmailInput.value.trim();
     const customer = {
       name: $("#codName").value.trim(),
-      phone: $("#codPhone").value.trim().replace(/^\+?91[\s-]?/, ""),
+      phone: normalizeIndianPhone($("#codPhone").value),
+      email: emailValue,
       address: $("#codAddress").value.trim(),
       city: $("#codCity").value.trim(),
       pincode: $("#codPincode").value.trim(),
@@ -449,10 +752,11 @@
 
     let error = "";
     if (customer.name.length < 2) error = "Please enter your full name.";
-    else if (!/^[6-9]\d{9}$/.test(customer.phone)) error = "Please enter a valid 10-digit Indian mobile number.";
-    else if (customer.address.length < 8) error = "Please enter your complete street address.";
-    else if (customer.city.length < 2) error = "Please enter your city.";
-    else if (!/^\d{6}$/.test(customer.pincode)) error = "Please enter a valid 6-digit PIN code.";
+    else if (!/^[6-9]\d{9}$/.test(customer.phone)) error = "Please enter a valid 10-digit Indian mobile number (starting with 6–9).";
+    else if (emailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailValue)) error = "Please enter a valid email address, or leave the email field empty.";
+    else if (customer.address.length < 8) error = "Please enter your complete street address with house number and landmark.";
+    else if (customer.city.length < 2) error = "Please enter your city or town.";
+    else if (!/^[1-9]\d{5}$/.test(customer.pincode)) error = "Please enter a valid 6-digit Indian PIN code.";
 
     if (error) {
       codFormError.textContent = error;
@@ -460,177 +764,189 @@
       return;
     }
 
+    // Remember delivery details only if customer opted in
+    try {
+      if (codSaveDetails.checked) {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify({
+          name: customer.name, phone: customer.phone, email: customer.email,
+          address: customer.address, city: customer.city, pincode: customer.pincode
+        }));
+      } else {
+        localStorage.removeItem(PROFILE_KEY);
+      }
+    } catch { /* storage unavailable */ }
+
+    orderSubmissionInProgress = true;
+    codPlaceBtn.disabled = true;
+    codFormError.hidden = true;
+
     const sub = subtotal();
     const ship = shippingFor(sub);
-    const order = {
-      orderId: generateOrderId(),
+    const orderId = generateOrderId();
+    const orderedItemsSnapshot = bag.map((item) => Object.assign({}, item));
+    const orderPayload = {
+      orderId,
+      items: bag.map((item) => ({ id: item.id, size: item.size, qty: item.qty })),
+      customer
+    };
+    let order = {
+      orderId,
       date: new Date().toISOString(),
-      items: bag.map((item) => Object.assign({}, item)),
+      items: orderedItemsSnapshot,
       subtotal: sub,
       shipping: ship,
       total: sub + ship,
       paymentMethod: "Cash on Delivery",
+      status: "placed",
+      cancelledAt: null,
+      customerEmail: customer.email,
       customer
     };
-    saveOrder(order);
-    lastOrder = order;
-    renderOrders();
 
+    // Open WhatsApp immediately inside the user gesture so browsers don't block the popup
+    const waUrl = whatsappUrl(buildOrderMessage(order));
+    let waOpened = false;
+    try {
+      waOpened = Boolean(window.open(waUrl, "_blank", "noopener,noreferrer"));
+    } catch {
+      waOpened = false;
+    }
+
+    lastOrder = order;
     codOrderId.textContent = order.orderId;
     codOrderTotal.textContent = formatPrice(order.total);
-    codWhatsappLink.href = whatsappUrl(bagMessage(Object.assign({}, customer, { orderId: order.orderId }), order.paymentMethod));
-
-    bag = [];
-    saveBag();
-    renderBag();
-
+    codWhatsappLink.href = waUrl;
+    codOrderStorageMessage.textContent = waOpened
+      ? "WhatsApp should now be open with your order message — press Send there. You can also tap the button below again."
+      : "Tap the green WhatsApp button below to send your order details to our boutique right away.";
     codFormView.hidden = true;
     codSuccessView.hidden = false;
-    showToast("Order placed — Cash on Delivery");
-    codContinueBtn.focus();
-  }
 
-  function orderItemToBagItem(item) {
-    if (!item || typeof item.name !== "string" || typeof item.size !== "string") return null;
-    const product = $$(".product").find((card) => card.dataset.name === item.name);
-    const id = item.id || (product && product.dataset.id);
-    const qty = Number(item.qty);
-    const price = Number(item.price);
-    if (!id || !Number.isInteger(qty) || qty < 1 || !Number.isFinite(price) || price < 0) return null;
-
-    return {
-      key: typeof item.key === "string" ? item.key : id + "::" + item.size,
-      id: id,
-      name: item.name,
-      price: price,
-      image: item.image || (product && product.dataset.image) || "",
-      size: item.size,
-      qty: qty
-    };
-  }
-
-  function handleBuyAgain(orderId) {
-    let order;
     try {
-      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
-      order = orders.find((savedOrder) => savedOrder.orderId === orderId);
-    } catch (error) {
-      console.error("Could not load the saved COD order.", error);
-      showToast("Could not load this order. Please try again.");
-      return;
-    }
+      // Best-effort background save to the boutique's server (validates prices & saves to dashboard DB)
+      let savedToStore = false;
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (authSession && authSession.access_token) headers.Authorization = "Bearer " + authSession.access_token;
+          const response = await fetchWithTimeout("/api/orders", {
+            method: "POST",
+            headers,
+            body: JSON.stringify(orderPayload)
+          }, 10000);
+          if (response.ok) {
+            const data = await response.json();
+            if (data && data.ok && data.order) {
+              savedToStore = Boolean(data.savedToStore);
+              const hasServerOrder = Boolean(data.order.order_id || data.order.created_at);
+              const serverOrder = hasServerOrder ? orderFromServerShape(data.order) : data.order;
+              order = Object.assign({}, order, serverOrder, {
+                orderId: serverOrder.orderId || order.orderId,
+                total: Number.isFinite(Number(serverOrder.total)) ? Number(serverOrder.total) : order.total,
+                customer: customer
+              });
+            }
+          }
+        } catch (err) {
+          console.warn("Order dashboard save skipped (using WhatsApp confirmation).", err);
+        }
+      }
 
-    if (!order || !Array.isArray(order.items) || order.items.length === 0) {
-      showToast("The items from this order are unavailable.");
-      return;
-    }
+      order.syncedToStore = savedToStore;
+      lastOrder = order;
+      codOrderId.textContent = order.orderId;
+      codOrderTotal.textContent = formatPrice(order.total);
+      const finalWaUrl = whatsappUrl(buildOrderMessage(order));
+      codWhatsappLink.href = finalWaUrl;
+      saveOrderLocally(order);
+      renderOrders();
 
-    const items = order.items.map(orderItemToBagItem);
-    if (items.some((item) => !item)) {
-      showToast("Some items from this order are no longer available.");
-      return;
+      codOrderStorageMessage.textContent = savedToStore
+        ? "Your order is also saved in our boutique dashboard. Please make sure you pressed Send in WhatsApp so we confirm it with you right away."
+        : "Your order is saved in this browser's Orders section. Make sure you press Send on the WhatsApp message so our boutique receives and confirms it.";
+
+      bag = [];
+      saveBag();
+      renderBag();
+      showToast("Order " + order.orderId + " prepared — send on WhatsApp to confirm");
+    } finally {
+      orderSubmissionInProgress = false;
+      codPlaceBtn.disabled = false;
+      codPlaceBtn.textContent = "Place Order";
     }
-    items.forEach((item) => {
-      const existing = bag.find((bagItem) => bagItem.key === item.key);
-      if (existing) existing.qty += item.qty;
-      else bag.push(item);
+  }
+
+  /* =====================================================================
+     Order history (local + optional cross-device verified account sync)
+     ===================================================================== */
+  function getLocalOrders() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function persistLocalOrders(orders) {
+    localOrders = (Array.isArray(orders) ? orders : []).slice(0, 30);
+    try { localStorage.setItem(ORDERS_KEY, JSON.stringify(localOrders)); } catch { /* storage unavailable */ }
+  }
+
+  function saveOrderLocally(order) {
+    const orders = getLocalOrders().filter((o) => o.orderId !== order.orderId);
+    orders.unshift(order);
+    persistLocalOrders(orders);
+  }
+
+  function updateLocalOrderStatus(orderId, status, cancelledAt) {
+    const updated = getLocalOrders().map((o) => o.orderId === orderId
+      ? Object.assign({}, o, { status, cancelledAt: cancelledAt || null })
+      : o);
+    persistLocalOrders(updated);
+  }
+
+  function getMergedOrders() {
+    const map = new Map();
+    // Server orders first, then local overlay preserves customer details where server redacts nothing,
+    // with server status winning when present.
+    customerOrders.forEach((o) => map.set(o.orderId, o));
+    localOrders.forEach((localOrder) => {
+      const serverOrder = map.get(localOrder.orderId);
+      if (serverOrder) {
+        map.set(localOrder.orderId, Object.assign({}, localOrder, serverOrder, {
+          customer: Object.keys(serverOrder.customer || {}).length ? serverOrder.customer : localOrder.customer,
+          items: (serverOrder.items && serverOrder.items.length) ? serverOrder.items : localOrder.items
+        }));
+      } else {
+        map.set(localOrder.orderId, localOrder);
+      }
     });
-    saveBag();
-    renderBag();
-    openCart();
-    showToast("Order items added back to your bag.");
+    return Array.from(map.values()).sort((a, b) => new Date(b.date) - new Date(a.date));
   }
 
-  function handleCancelOrder(orderId) {
-    let orders;
-    try {
-      orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
-    } catch (error) {
-      console.error("Could not load saved COD orders.", error);
-      showToast("Could not load your order history. Please try again.");
-      return;
-    }
-
-    const order = orders.find((savedOrder) => savedOrder.orderId === orderId);
-    if (!order) {
-      showToast("This order was not found in your browser's history.");
-      return;
-    }
-    if (order.status === "cancelled") {
-      showToast("This order is already cancelled.");
-      return;
-    }
-    if (!window.confirm(
-      "Mark order " + orderId + " as cancelled in this browser? This does not notify the store or update an order shared on WhatsApp."
-    )) return;
-
-    try {
-      const updatedOrders = orders.map((savedOrder) => savedOrder.orderId === orderId
-        ? Object.assign({}, savedOrder, { status: "cancelled", cancelledAt: new Date().toISOString() })
-        : savedOrder);
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(updatedOrders));
-    } catch (error) {
-      console.error("Could not update the saved COD order status.", error);
-      showToast("Could not update this order. Please try again.");
-      return;
-    }
-
-    renderOrders();
-    showToast("Order marked as cancelled.");
-  }
-
-  function handleRemoveOrder(orderId) {
-    let orders;
-    try {
-      orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
-    } catch (error) {
-      console.error("Could not load saved COD orders.", error);
-      showToast("Could not load your order history. Please try again.");
-      return;
-    }
-
-    const order = orders.find((savedOrder) => savedOrder.orderId === orderId);
-    if (!order || order.status !== "cancelled") {
-      showToast("Only cancelled orders can be removed.");
-      return;
-    }
-    if (!window.confirm("Permanently remove cancelled order " + orderId + " from your history?")) return;
-
-    try {
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(
-        orders.filter((savedOrder) => savedOrder.orderId !== orderId)
-      ));
-    } catch (error) {
-      console.error("Could not remove the cancelled COD order.", error);
-      showToast("Could not remove this order. Please try again.");
-      return;
-    }
-
-    renderOrders();
-    showToast("Cancelled order removed from your history.");
-  }
+  const STATUS_LABELS = {
+    placed: "Placed",
+    confirmed: "Confirmed",
+    shipped: "Shipped",
+    delivered: "Delivered",
+    cancelled: "Cancelled"
+  };
 
   function renderOrders() {
-    const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
-    const ordersEmpty = document.getElementById('ordersEmpty');
+    const orders = getMergedOrders();
 
-    // Product image mapping - matches product data-image values to product names
-    const productImages = {
-      'Padmini Cotton × Eri Silk Mising Mekhela Sador': 'images/mising-mekhela.jpg',
-      'Toss Muga Cotton Kesa Pat Mekhela Sador': 'images/toss-muga-mekhela.jpg',
-      'Nuni Silk & Cotton Toss Mekhela Sador': 'images/toss-collection.jpg',
-      'White & Blue AC Cotton Mekhela Sador': 'images/ac-cotton-mekhela.jpg',
-      'Lokaparo Gohona Set (Red Green Golden)': 'images/lokaparo-set.jpg',
-      'Hilikha Muthi Kharu / Gam Kharu Pair': 'images/muthi-kharu.jpg',
-      'Red Meenakari Junbiri Gohona Set': 'images/junbiri-set.jpg'
-    };
+    ordersStorageNote.textContent = authSession
+      ? "Showing orders from this device and orders linked to your verified email."
+      : "Showing orders saved on this browser. Your orders are also confirmed directly on WhatsApp.";
+
+    clearOrdersBtn.hidden = localOrders.length === 0;
 
     if (orders.length === 0) {
+      ordersList.innerHTML = "";
       ordersList.hidden = true;
       ordersEmpty.hidden = false;
+      ordersEmpty.textContent = "No orders yet — add a piece from the collection to get started.";
       return;
     }
 
@@ -639,52 +955,383 @@
 
     ordersList.innerHTML = orders.map((order) => {
       const date = new Date(order.date);
-      const orderDate = `${date.getDate()} ${date.toLocaleString('default', { month: 'short' })} ${date.getFullYear()}`;
-      const payment = order.paymentMethod || 'Cash on Delivery';
-      const isCancelled = order.status === "cancelled";
-      const firstItem = order.items[0];
-      const product = firstItem && $$(".product").find((card) => card.dataset.name === firstItem.name);
-      const image = (firstItem && firstItem.image) ||
-        (product && product.dataset.image) ||
-        productImages[firstItem ? firstItem.name : ''] ||
-        'images/heritage.jpg';
-      
+      const validDate = !Number.isNaN(date.getTime());
+      const orderDate = validDate
+        ? date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+        : "";
+      const payment = order.paymentMethod || "Cash on Delivery";
+      const status = STATUS_LABELS[order.status] ? order.status : "placed";
+      const isCancelled = status === "cancelled";
+      const canCancel = status === "placed" || status === "confirmed";
+      const items = Array.isArray(order.items) ? order.items : [];
+      const firstItem = items[0] || {};
+      const catalogProduct = findCatalogProduct(firstItem.id, firstItem.name);
+      const image = (catalogProduct && catalogProduct.image) || firstItem.image || "images/textiles.jpg";
+      const cityLine = order.customer && order.customer.city
+        ? '<p class="orders__item-payment">Deliver to: ' + escapeHtml(order.customer.city) + (order.customer.pincode ? " - " + escapeHtml(order.customer.pincode) : "") + "</p>"
+        : "";
+      const waHref = whatsappUrl(isCancelled ? buildCancelMessage(order) : buildOrderMessage(order));
+      const waLabel = isCancelled ? "Confirm cancellation on WhatsApp" : "Send order details on WhatsApp";
+
       return `
         <div class="orders__item">
           <div class="orders__item-image">
-            <img src="${image}" alt="${order.items[0] ? order.items[0].name : 'Order Item'}" loading="lazy">
+            <img src="${escapeAttr(image)}" alt="${escapeAttr(firstItem.name || "Order item")}" loading="lazy" />
           </div>
           <div class="orders__item-header">
-            <span class="orders__item-order">Order #${order.orderId}</span>
-            <span class="orders__item-date">${orderDate}</span>
+            <span class="orders__item-order">${escapeHtml(order.orderId)}</span>
+            <span class="orders__item-date">${escapeHtml(orderDate)}</span>
           </div>
-          ${isCancelled ? '<p class="orders__item-status orders__item-status--cancelled" role="status">Cancelled</p>' : ''}
+          <span class="orders__item-status status-${escapeAttr(status)}">${escapeHtml(STATUS_LABELS[status])}</span>
           <div class="orders__item-details">
-            <p>${order.items.map((item) => `${item.name} (${item.size}) × ${item.qty}`).join(', ')}</p>
-            <p class="orders__item-payment">Payment: ${payment}</p>
+            ${items.map((item) => `<p>${escapeHtml(item.name)} (${escapeHtml(item.size)}) × ${escapeHtml(item.qty)}</p>`).join("")}
+            <p class="orders__item-payment">Payment: ${escapeHtml(payment)}</p>
+            ${cityLine}
           </div>
-          <span class="orders__item-total">${formatPrice(order.total)}</span>
+          <span class="orders__item-total">${escapeHtml(formatPrice(order.total))}</span>
           <div class="orders__item-actions">
             <button class="btn btn--outline btn--full" type="button" data-order-action="buy-again" data-order-id="${escapeAttr(order.orderId)}">Buy Again</button>
-            ${isCancelled
-              ? `<button class="btn btn--text btn--full" type="button" data-order-action="remove" data-order-id="${escapeAttr(order.orderId)}">Remove from history</button>`
-              : `<button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>`}
+            ${canCancel ? `<button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>` : ""}
+            ${isCancelled ? `<button class="btn btn--text btn--full" type="button" data-order-action="remove" data-order-id="${escapeAttr(order.orderId)}">Remove from History</button>` : ""}
+            <a class="orders__item-wa" href="${escapeAttr(waHref)}" target="_blank" rel="noopener noreferrer">${waLabel}</a>
           </div>
         </div>
       `;
     }).join("");
   }
 
-  /* ---------- Product filters ---------- */
+  function orderItemToBagItem(item) {
+    if (!item || typeof item !== "object") return null;
+    const product = findCatalogProduct(item.id, item.name);
+    if (!product) return null;
+    let size = typeof item.size === "string" ? item.size.trim() : "";
+    if (!product.sizes.includes(size)) size = product.sizes[0];
+    const qty = Math.min(10, Math.max(1, Math.floor(Number(item.qty) || 1)));
+    return {
+      key: product.id + "::" + size,
+      id: product.id,
+      name: product.name,     // current catalog name
+      price: product.price,   // current catalog price (never stale order price)
+      image: product.image,
+      size,
+      qty
+    };
+  }
+
+  function handleBuyAgain(orderId) {
+    const order = getMergedOrders().find((savedOrder) => savedOrder.orderId === orderId);
+    if (!order || !Array.isArray(order.items) || order.items.length === 0) {
+      showToast("The items from this order are unavailable.");
+      return;
+    }
+
+    const items = order.items.map(orderItemToBagItem);
+    const validItems = items.filter(Boolean);
+    const skipped = items.length - validItems.length;
+
+    if (validItems.length === 0) {
+      showToast("None of these items are in the current collection.");
+      return;
+    }
+
+    validItems.forEach((item) => {
+      const existing = bag.find((bagItem) => bagItem.key === item.key);
+      if (existing) existing.qty = Math.min(10, existing.qty + item.qty);
+      else bag.push(item);
+    });
+    saveBag();
+    renderBag();
+    openCart();
+    showToast(skipped > 0
+      ? validItems.length + " item(s) added at current prices (" + skipped + " no longer available)."
+      : "Items added back to your bag at current prices.");
+  }
+
+  async function handleCancelOrder(orderId) {
+    const order = getMergedOrders().find((savedOrder) => savedOrder.orderId === orderId);
+    if (!order) {
+      showToast("This order was not found in your order history.");
+      return;
+    }
+    if (order.status === "cancelled") {
+      showToast("This order is already cancelled.");
+      return;
+    }
+    if (order.status === "shipped" || order.status === "delivered") {
+      showToast("This order is already on its way — please message us on WhatsApp.");
+      return;
+    }
+    if (!window.confirm(
+      "Cancel order " + orderId + " (" + formatPrice(order.total) + ")?\n\n" +
+      "This updates your order status and opens WhatsApp with a cancellation message — press Send in WhatsApp so our boutique is notified."
+    )) return;
+
+    let businessError = "";
+
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (authSession && authSession.access_token) headers.Authorization = "Bearer " + authSession.access_token;
+        const response = await fetchWithTimeout("/api/orders/cancel", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ orderId, phone: (order.customer && order.customer.phone) || "" })
+        }, 8000);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok && (data.code === "not_cancellable" || data.code === "forbidden")) {
+          businessError = data.error || "This order could not be cancelled here. Please message us on WhatsApp.";
+        }
+      } catch { /* offline or local file — cancel locally and notify on WhatsApp */ }
+    }
+
+    if (businessError) {
+      showToast(businessError);
+      return;
+    }
+
+    const cancelledAt = new Date().toISOString();
+    updateLocalOrderStatus(orderId, "cancelled", cancelledAt);
+    customerOrders = customerOrders.map((savedOrder) => savedOrder.orderId === orderId
+      ? Object.assign({}, savedOrder, { status: "cancelled", cancelledAt })
+      : savedOrder);
+    renderOrders();
+
+    // Always open WhatsApp so the boutique owner gets an immediate cancellation alert too
+    const cancelUrl = whatsappUrl(buildCancelMessage(order));
+    try { window.open(cancelUrl, "_blank", "noopener,noreferrer"); } catch { /* blocked */ }
+    showToast("Order marked cancelled — press Send in WhatsApp to notify our boutique.");
+  }
+
+  async function handleRemoveOrder(orderId) {
+    const order = getMergedOrders().find((savedOrder) => savedOrder.orderId === orderId);
+    if (!order || order.status !== "cancelled") {
+      showToast("Only cancelled orders can be removed from history.");
+      return;
+    }
+    persistLocalOrders(getLocalOrders().filter((o) => o.orderId !== orderId));
+    customerOrders = customerOrders.filter((o) => o.orderId !== orderId);
+    renderOrders();
+
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (authSession && authSession.access_token) headers.Authorization = "Bearer " + authSession.access_token;
+        await fetchWithTimeout("/api/orders/delete", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ orderId, phone: (order.customer && order.customer.phone) || "" })
+        }, 6000);
+      } catch { /* local removal already succeeded */ }
+    }
+    showToast("Removed from your order history.");
+  }
+
+  /* =====================================================================
+     Optional Supabase email OTP sign-in (verified on server for sync)
+     ===================================================================== */
+  function setCustomerAuthMessage(message, isError) {
+    customerAuthMessage.textContent = message || "";
+    customerAuthMessage.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function useLocalOrderStorage(message) {
+    customerAuthReady = true;
+    customerAuthForm.hidden = true;
+    customerSignedIn.hidden = true;
+    setCustomerAuthMessage(message || "Order sync is not enabled — orders are saved on this device.", false);
+    renderOrders();
+  }
+
+  function updateCustomerAuthUi() {
+    const signedIn = Boolean(authSession);
+    customerAuthForm.hidden = signedIn;
+    customerSignedIn.hidden = !signedIn;
+    if (signedIn) {
+      customerEmailDisplay.textContent = authSession.user.email || "";
+      customerEmail.value = authSession.user.email || "";
+      customerOtpRow.hidden = true;
+      customerOtp.value = "";
+      sendCustomerOtpBtn.textContent = "Send code";
+      setCustomerAuthMessage("Your verified email orders and orders on this device appear below.", false);
+    } else {
+      customerEmailDisplay.textContent = "";
+      sendCustomerOtpBtn.textContent = "Send code";
+      setCustomerAuthMessage("Enter your email to receive a one-time sign-in code.", false);
+    }
+    renderOrders();
+  }
+
+  async function loadCustomerOrders() {
+    if (!authSession || !authSession.access_token) return;
+    if (!(location.protocol === "http:" || location.protocol === "https:")) return;
+    try {
+      const response = await fetchWithTimeout("/api/my-orders", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + authSession.access_token }
+      }, 10000);
+      if (!response.ok) throw new Error("Could not load verified orders.");
+      const data = await response.json();
+      customerOrders = (data.orders || []).map(orderFromServerShape);
+      renderOrders();
+    } catch (error) {
+      console.warn("Could not load cross-device orders.", error);
+      setCustomerAuthMessage("Couldn't refresh cross-device orders right now — showing orders on this device.", true);
+    }
+  }
+
+  let supabaseSdkPromise = null;
+  function loadSupabaseSdk() {
+    if (window.supabase && typeof window.supabase.createClient === "function") {
+      return Promise.resolve(window.supabase);
+    }
+    if (supabaseSdkPromise) return supabaseSdkPromise;
+    supabaseSdkPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      script.async = true;
+      script.onload = () => {
+        if (window.supabase && typeof window.supabase.createClient === "function") resolve(window.supabase);
+        else reject(new Error("Sign-in library could not be loaded."));
+      };
+      script.onerror = () => {
+        supabaseSdkPromise = null;
+        reject(new Error("Sign-in library could not be loaded."));
+      };
+      document.head.appendChild(script);
+    });
+    return supabaseSdkPromise;
+  }
+
+  async function initCustomerAuth() {
+    if (!(location.protocol === "http:" || location.protocol === "https:")) {
+      useLocalOrderStorage("You're viewing offline — orders are saved on this device. Cross-device email sign-in works on the hosted website.");
+      return;
+    }
+    try {
+      const response = await fetchWithTimeout("/api/customer-config", { headers: { Accept: "application/json" } }, 6000);
+      if (!response.ok) throw new Error("Customer config could not be loaded.");
+      const config = await response.json();
+      if (config.configured === false || !config.url || !config.anonKey) {
+        useLocalOrderStorage("Optional cross-device sign-in isn't set up yet — orders on this device are always shown above.");
+        return;
+      }
+      await loadSupabaseSdk();
+
+      supabaseClient = window.supabase.createClient(config.url, config.anonKey);
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) throw error;
+      authSession = data.session;
+      customerAuthReady = true;
+      sendCustomerOtpBtn.disabled = false;
+      verifyCustomerOtpBtn.disabled = false;
+      updateCustomerAuthUi();
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        authSession = session;
+        customerOrders = [];
+        updateCustomerAuthUi();
+        if (session) setTimeout(() => loadCustomerOrders(), 0);
+      });
+      if (authSession) await loadCustomerOrders();
+    } catch (error) {
+      console.warn("Customer email sign-in unavailable.", error);
+      supabaseClient = null;
+      authSession = null;
+      useLocalOrderStorage("Cross-device sign-in is unavailable right now — orders are still saved on this device.");
+    }
+  }
+
+  async function sendCustomerOtp() {
+    const email = customerEmail.value.trim();
+    if (!supabaseClient) {
+      setCustomerAuthMessage("Email sign-in is not available right now.", true);
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setCustomerAuthMessage("Enter a valid email address first.", true);
+      customerEmail.focus();
+      return;
+    }
+    sendCustomerOtpBtn.disabled = true;
+    sendCustomerOtpBtn.textContent = "Sending…";
+    try {
+      const { error } = await supabaseClient.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true }
+      });
+      if (error) throw error;
+      customerOtpRow.hidden = false;
+      customerOtp.focus();
+      setCustomerAuthMessage("A one-time code was sent to your email. Enter it below to verify.", false);
+    } catch (error) {
+      console.error("Could not send OTP.", error);
+      setCustomerAuthMessage(error.message || "Could not send a code. Please try again later.", true);
+    } finally {
+      sendCustomerOtpBtn.disabled = false;
+      sendCustomerOtpBtn.textContent = "Resend code";
+    }
+  }
+
+  async function verifyCustomerEmail() {
+    const email = customerEmail.value.trim();
+    const token = customerOtp.value.trim();
+    if (!supabaseClient || !token) {
+      setCustomerAuthMessage("Enter the one-time code from your email.", true);
+      return;
+    }
+    verifyCustomerOtpBtn.disabled = true;
+    verifyCustomerOtpBtn.textContent = "Verifying…";
+    try {
+      const { data, error } = await supabaseClient.auth.verifyOtp({ email, token, type: "email" });
+      if (error) throw error;
+      authSession = data.session;
+      if (!authSession) throw new Error("Verification did not create a session.");
+      updateCustomerAuthUi();
+      await loadCustomerOrders();
+      showToast("Email verified — cross-device orders loaded");
+    } catch (error) {
+      console.error("Could not verify OTP.", error);
+      setCustomerAuthMessage(error.message || "That code could not be verified. Check it and try again.", true);
+    } finally {
+      verifyCustomerOtpBtn.disabled = false;
+      verifyCustomerOtpBtn.textContent = "Verify email";
+    }
+  }
+
+  async function signOutCustomer() {
+    if (!supabaseClient) return;
+    customerSignOutBtn.disabled = true;
+    try {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) throw error;
+      authSession = null;
+      customerOrders = [];
+      updateCustomerAuthUi();
+      setCustomerAuthMessage("Signed out. Orders placed on this device are still shown above.", false);
+    } catch (error) {
+      setCustomerAuthMessage("Could not sign out. Please try again.", true);
+    } finally {
+      customerSignOutBtn.disabled = false;
+    }
+  }
+
+  /* =====================================================================
+     Product filters & scroll reveal
+     ===================================================================== */
+  function revealEl(el) {
+    el.classList.add("is-visible");
+    if (revealObserver) revealObserver.unobserve(el);
+  }
+
   function applyFilter(category) {
     let visible = 0;
     $$(".product").forEach((card) => {
       const tags = (card.dataset.tags || "").split(" ").filter(Boolean);
-      const match = category === "all" ||
-        card.dataset.category === category ||
-        tags.includes(category);
+      const match = category === "all" || card.dataset.category === category || tags.includes(category);
       card.classList.toggle("is-hidden", !match);
-      if (match) visible++;
+      if (match) {
+        visible++;
+        revealEl(card); // ensure filtered-in cards are never stuck at opacity 0
+      }
     });
     $("#emptyState").hidden = visible > 0;
 
@@ -695,9 +1342,14 @@
     });
   }
 
-  /* ---------- Events ---------- */
+  /* =====================================================================
+     Event bindings
+     ===================================================================== */
   $$(".product__add, .product__title-btn, .product__media img").forEach((el) => {
-    el.addEventListener("click", () => openDetail(el.closest(".product")));
+    el.addEventListener("click", () => {
+      const card = el.closest(".product");
+      if (card) openDetail(card);
+    });
   });
 
   $$(".filter").forEach((btn) => {
@@ -708,36 +1360,59 @@
     link.addEventListener("click", () => applyFilter(link.dataset.footerFilter));
   });
 
-  detailClose.addEventListener("click", closeDetail);
-  detailOverlay.addEventListener("click", closeDetail);
+  detailClose.addEventListener("click", () => closeDetail());
+  detailOverlay.addEventListener("click", () => closeDetail());
   sizeGuideOpen.addEventListener("click", openSizeGuide);
-  sizeGuideClose.addEventListener("click", closeSizeGuide);
-  sizeOverlay.addEventListener("click", closeSizeGuide);
+  sizeGuideClose.addEventListener("click", () => closeSizeGuide());
+  sizeOverlay.addEventListener("click", () => closeSizeGuide());
 
-  $("#detailQtyDec").addEventListener("click", () => {
+  detailThumbs.addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-src]");
+    if (!btn) return;
+    $$("button", detailThumbs).forEach((b) => b.classList.toggle("is-active", b === btn));
+    detailImage.src = btn.dataset.src;
+  });
+
+  detailSizes.addEventListener("click", (event) => {
+    const btn = event.target.closest(".size-option");
+    if (!btn) return;
+    selectedSize = btn.dataset.size;
+    $$(".size-option", detailSizes).forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle("is-selected", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
+    sizeError.hidden = true;
+    updateDetailWhatsapp();
+  });
+
+  detailQtyDec.addEventListener("click", () => {
     detailQtyValue = Math.max(1, detailQtyValue - 1);
     detailQty.textContent = String(detailQtyValue);
+    updateDetailAddLabel();
   });
-  $("#detailQtyInc").addEventListener("click", () => {
+  detailQtyInc.addEventListener("click", () => {
     detailQtyValue = Math.min(10, detailQtyValue + 1);
     detailQty.textContent = String(detailQtyValue);
+    updateDetailAddLabel();
   });
 
   detailAdd.addEventListener("click", () => {
     if (!currentProduct) return;
     if (!selectedSize) {
       sizeError.hidden = false;
-      detailSizes.querySelector(".size-option").focus();
+      const firstOption = detailSizes.querySelector(".size-option");
+      if (firstOption) firstOption.focus();
       return;
     }
     addToBag(currentProduct, selectedSize, detailQtyValue);
-    closeDetail();
+    closeDetail({ skipFocusRestore: true });
     openCart();
   });
 
   cartToggle.addEventListener("click", openCart);
-  cartClose.addEventListener("click", closeCart);
-  cartOverlay.addEventListener("click", closeCart);
+  cartClose.addEventListener("click", () => closeCart());
+  cartOverlay.addEventListener("click", () => closeCart());
 
   cartItems.addEventListener("click", (event) => {
     const btn = event.target.closest("button[data-action]");
@@ -750,76 +1425,152 @@
 
   checkoutBtn.addEventListener("click", openCod);
 
+  // Capture-phase listener handles broken images without inline event handlers (CSP-safe)
+  ordersList.addEventListener("error", (event) => {
+    const img = event.target;
+    if (img && img.tagName === "IMG" && !img.dataset.fallbackApplied) {
+      img.dataset.fallbackApplied = "1";
+      img.src = "images/textiles.jpg";
+    }
+  }, true);
+
   ordersList.addEventListener("click", (event) => {
     const btn = event.target.closest("button[data-order-action]");
     if (!btn) return;
-    if (btn.dataset.orderAction === "buy-again") handleBuyAgain(btn.dataset.orderId);
-    if (btn.dataset.orderAction === "cancel") handleCancelOrder(btn.dataset.orderId);
-    if (btn.dataset.orderAction === "remove") handleRemoveOrder(btn.dataset.orderId);
+    const action = btn.dataset.orderAction;
+    if (action === "buy-again") handleBuyAgain(btn.dataset.orderId);
+    if (action === "cancel") handleCancelOrder(btn.dataset.orderId);
+    if (action === "remove") handleRemoveOrder(btn.dataset.orderId);
   });
 
-  codClose.addEventListener("click", closeCod);
-  codOverlay.addEventListener("click", closeCod);
-  codBackBtn.addEventListener("click", () => { closeCod(); openCart(); });
-  codContinueBtn.addEventListener("click", closeCod);
+  clearOrdersBtn.addEventListener("click", () => {
+    if (!window.confirm("Clear order history stored on this browser? This does not cancel orders you already sent to the boutique.")) return;
+    try { localStorage.removeItem(ORDERS_KEY); } catch { /* storage unavailable */ }
+    persistLocalOrders([]);
+    renderOrders();
+    showToast("Cleared browser order history.");
+  });
+
+  // Keep order history in sync if orders are placed/cancelled/removed in another open tab
+  window.addEventListener("storage", (event) => {
+    if (event.key == null || event.key === ORDERS_KEY) {
+      localOrders = getLocalOrders();
+      renderOrders();
+    }
+  });
+
+  codClose.addEventListener("click", () => closeCod());
+  codOverlay.addEventListener("click", () => closeCod());
+  codBackBtn.addEventListener("click", () => {
+    closeCod({ skipFocusRestore: true });
+    openCart();
+  });
+  codContinueBtn.addEventListener("click", () => closeCod());
   codForm.addEventListener("submit", handleCodSubmit);
 
+  customerAuthForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!customerAuthReady || !supabaseClient) return;
+    if (customerOtpRow.hidden) sendCustomerOtp();
+    else verifyCustomerEmail();
+  });
+  customerEmail.addEventListener("input", () => {
+    sendCustomerOtpBtn.disabled = !customerAuthReady;
+  });
+  customerSignOutBtn.addEventListener("click", signOutCustomer);
+
   menuToggle.addEventListener("click", () => {
-    const willOpen = mobileNav.hidden;
-    mobileNav.hidden = !willOpen;
-    menuToggle.setAttribute("aria-expanded", String(willOpen));
-    syncBodyScroll();
+    if (mobileNav.hidden) openMobileNav();
+    else closeMobileNav();
   });
 
   $$(".mobile-nav a").forEach((link) => {
     link.addEventListener("click", closeMobileNav);
   });
 
+  document.addEventListener("click", (event) => {
+    if (!mobileNav.hidden && !mobileNav.contains(event.target) && !menuToggle.contains(event.target)) {
+      closeMobileNav();
+    }
+  });
+
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    if (!codModal.hidden) closeCod();
-    else if (!sizeModal.hidden) closeSizeGuide();
-    else if (!productModal.hidden) closeDetail();
-    else if (!cartDrawer.hidden) closeCart();
-    else if (!mobileNav.hidden) closeMobileNav();
+    if (event.key === "Escape") {
+      const top = openLayers[openLayers.length - 1];
+      if (top) {
+        event.preventDefault();
+        top.closeFn();
+      } else if (!mobileNav.hidden) {
+        closeMobileNav();
+      }
+      return;
+    }
+    if (event.key === "Tab") {
+      const top = openLayers[openLayers.length - 1];
+      if (!top) return;
+      const focusable = getFocusable(top.el);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        top.el.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !top.el.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !top.el.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
   });
 
   window.addEventListener("scroll", () => {
-    header.classList.toggle("is-scrolled", window.scrollY > 12);
+    if (header) header.classList.toggle("is-scrolled", window.scrollY > 12);
+    if (!mobileNav.hidden) updateMobileNavPosition();
+  }, { passive: true });
+
+  window.addEventListener("resize", () => {
+    if (!mobileNav.hidden) updateMobileNavPosition();
+    if (window.innerWidth > 760 && !mobileNav.hidden) closeMobileNav();
   }, { passive: true });
 
   /* ---------- Scroll reveal ---------- */
   const revealItems = $$(".reveal");
   let revealObserver = null;
-  const reveal = (el) => {
-    el.classList.add("is-visible");
-    if (revealObserver) revealObserver.unobserve(el);
-  };
 
   if ("IntersectionObserver" in window) {
     revealObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting) reveal(entry.target);
+        if (entry.isIntersecting) revealEl(entry.target);
       });
     }, { threshold: 0, rootMargin: "0px 0px -20px 0px" });
     revealItems.forEach((el) => revealObserver.observe(el));
 
     const checkReveals = () => {
       revealItems.forEach((el) => {
-        if (el.classList.contains("is-visible")) return;
+        if (el.classList.contains("is-visible") || el.classList.contains("is-hidden")) return;
         const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight && rect.bottom > 0) reveal(el);
+        if (rect.top < window.innerHeight && rect.bottom > 0) revealEl(el);
       });
     };
     window.addEventListener("scroll", checkReveals, { passive: true });
     window.addEventListener("load", checkReveals);
+    setTimeout(checkReveals, 300);
   } else {
-    revealItems.forEach(reveal);
+    revealItems.forEach((el) => el.classList.add("is-visible"));
   }
 
+  /* ---------- Initial boot ---------- */
+  bag = loadBag();
+  localOrders = getLocalOrders();
   $("#year").textContent = String(new Date().getFullYear());
   document.body.classList.remove("no-scroll");
-  syncBodyScroll();
+  applyStoreConfig();
   renderBag();
   renderOrders();
+  syncBodyScroll();
+  syncInert();
+  initCustomerAuth();
 })();
