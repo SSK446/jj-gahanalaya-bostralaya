@@ -9,6 +9,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const net = require("net");
 
 const BASE_DIR = __dirname;
 const IMAGES_DIR = path.join(BASE_DIR, "images");
@@ -171,34 +172,55 @@ function redirect(req, res, location, permanent) {
 }
 
 /* ---------------- Rate limiting & CSRF origin check ---------------- */
+// Fixed-window counters in a strictly bounded Map so spoofed-header floods cannot exhaust server RAM.
+const RATE_BUCKET_MAX_KEYS = 10000;
 const rateBuckets = new Map();
 
+function normalizeIp(value) {
+  let s = String(value || "").trim();
+  if (!s) return "";
+  if (s.startsWith("::ffff:")) s = s.slice(7);
+  if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(s)) s = s.slice(0, s.lastIndexOf(":"));
+  return net.isIP(s) ? s : "";
+}
+
 function getClientIp(req) {
-  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-  return forwarded || (req.socket && req.socket.remoteAddress) || "unknown";
+  // Render's edge proxy appends the real client IP at the END of X-Forwarded-For.
+  // Attacker-supplied X-Forwarded-For entries sit to the LEFT, so only trust the rightmost valid IP.
+  const forwarded = String(req.headers["x-forwarded-for"] || "");
+  if (forwarded) {
+    const parts = forwarded.split(",");
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const candidate = normalizeIp(parts[i]);
+      if (candidate) return candidate;
+    }
+  }
+  return normalizeIp(req.socket && req.socket.remoteAddress) || "unknown";
 }
 
 function isRateLimited(key, limit, windowMs) {
   const now = Date.now();
-  const timestamps = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
-  if (timestamps.length >= limit) {
-    rateBuckets.set(key, timestamps);
-    return true;
+  if (rateBuckets.size >= RATE_BUCKET_MAX_KEYS) {
+    for (const [k, bucket] of rateBuckets) {
+      if (bucket.resetAt <= now) rateBuckets.delete(k);
+    }
+    while (rateBuckets.size >= RATE_BUCKET_MAX_KEYS) {
+      const oldestKey = rateBuckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      rateBuckets.delete(oldestKey);
+    }
   }
-  timestamps.push(now);
-  rateBuckets.set(key, timestamps);
-  return false;
-}
 
-// Periodically prune stale buckets so memory stays bounded
-setInterval(() => {
-  const cutoff = Date.now() - 60 * 60 * 1000;
-  for (const [key, times] of rateBuckets.entries()) {
-    const alive = times.filter((t) => t > cutoff);
-    if (alive.length) rateBuckets.set(key, alive);
-    else rateBuckets.delete(key);
+  let bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    if (bucket) rateBuckets.delete(key);
+    bucket = { count: 1, resetAt: now + windowMs };
+    rateBuckets.set(key, bucket);
+    return false;
   }
-}, 15 * 60 * 1000).unref();
+  bucket.count += 1;
+  return bucket.count > limit;
+}
 
 function isSameOrigin(req) {
   const origin = req.headers.origin;
@@ -446,7 +468,7 @@ async function handleCreateOrder(req, res) {
     return;
   }
   if (isRateLimited("order:" + getClientIp(req), 20, 10 * 60 * 1000)) {
-    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many orders from this connection. Please use WhatsApp to place your order." });
+    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many orders from this connection. Please use WhatsApp to place your order." }, { "Retry-After": "600" });
     return;
   }
 
@@ -536,7 +558,7 @@ async function handleCancelOrder(req, res) {
     return;
   }
   if (isRateLimited("cancel:" + getClientIp(req), 30, 10 * 60 * 1000)) {
-    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please try again shortly." });
+    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please try again shortly." }, { "Retry-After": "600" });
     return;
   }
 
@@ -604,7 +626,7 @@ async function handleDeleteOrder(req, res) {
     return;
   }
   if (isRateLimited("delete:" + getClientIp(req), 30, 10 * 60 * 1000)) {
-    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please try again shortly." });
+    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please try again shortly." }, { "Retry-After": "600" });
     return;
   }
 
@@ -684,7 +706,7 @@ async function handleAdminLogin(req, res) {
   }
   const ip = getClientIp(req);
   if (isRateLimited("admin-login:" + ip, 10, 15 * 60 * 1000)) {
-    sendJson(req, res, 429, { ok: false, error: "Too many sign-in attempts. Please wait 15 minutes and try again." });
+    sendJson(req, res, 429, { ok: false, error: "Too many sign-in attempts. Please wait 15 minutes and try again." }, { "Retry-After": "900" });
     return;
   }
   if (!getAdminPassword()) {
@@ -927,6 +949,11 @@ const server = http.createServer((req, res) => {
   const isRead = method === "GET" || method === "HEAD";
 
   if (pathname.startsWith("/api/")) {
+    // Global per-IP flood guard across all API routes (generous for real shoppers and the dashboard)
+    if (isRateLimited("api-global:" + getClientIp(req), 240, 60 * 1000)) {
+      sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please slow down and try again shortly." }, { "Retry-After": "60" });
+      return;
+    }
     if (isRead && pathname === "/api/customer-config") { run(handleCustomerConfig); return; }
     if (isRead && pathname === "/api/health") { run(handleHealth); return; }
     if (method === "POST" && pathname === "/api/orders") { run(handleCreateOrder); return; }
