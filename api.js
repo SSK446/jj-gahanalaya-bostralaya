@@ -396,10 +396,6 @@ function normalizeIndianPhone(raw) {
   return digits;
 }
 
-function last10Digits(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  return digits.slice(-10);
-}
 
 function generateOrderId() {
   const d = new Date();
@@ -514,8 +510,8 @@ async function handleCreateOrder(req, res) {
     sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Several orders were already placed for this mobile number. Please message us on WhatsApp to place another order." }, { "Retry-After": "3600" });
     return;
   }
-  const requestedOrderId = String(body.orderId || "").trim().toUpperCase();
-  let orderId = /^JJ-\d{8}-[A-Z2-9]{6}$/.test(requestedOrderId) ? requestedOrderId : generateOrderId();
+  // Order IDs are always generated on the server — never trust a client-supplied primary key.
+  let orderId = generateOrderId();
 
   const authUser = await verifyUserToken(req);
   const verifiedEmail = authUser && authUser.email_confirmed_at && authUser.email
@@ -554,21 +550,17 @@ async function handleCreateOrder(req, res) {
     return;
   }
 
-  let result = await supabaseFetch("/rest/v1/customer_orders", {
-    method: "POST",
-    headers: { Prefer: "return=representation" },
-    body: JSON.stringify(row)
-  });
-
-  // Rare primary-key collision: retry once with a fresh order ID
-  if (!result.ok && result.data && result.data.code === "23505") {
-    orderId = generateOrderId();
+  // Retry up to 3 times if a random order ID ever collides (primary key 23505)
+  let result = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
     row.order_id = orderId;
     result = await supabaseFetch("/rest/v1/customer_orders", {
       method: "POST",
       headers: { Prefer: "return=representation" },
       body: JSON.stringify(row)
     });
+    if (result.ok || !result.data || result.data.code !== "23505") break;
+    orderId = generateOrderId();
   }
 
   if (!result.ok) {

@@ -841,7 +841,6 @@
     const orderId = generateOrderId();
     const orderedItemsSnapshot = bag.map((item) => Object.assign({}, item));
     const orderPayload = {
-      orderId,
       items: bag.map((item) => ({ id: item.id, size: item.size, qty: item.qty })),
       customer
     };
@@ -917,9 +916,12 @@
       saveOrderLocally(order);
       renderOrders();
 
-      codOrderStorageMessage.textContent = savedToStore
-        ? "Your order is also saved in our boutique dashboard. Please make sure you pressed Send in WhatsApp so we confirm it with you right away."
-        : "Your order is saved in this browser's Orders section. Make sure you press Send on the WhatsApp message so our boutique receives and confirms it.";
+      const serverAssignedNewId = Boolean(savedToStore && order.orderId && order.orderId !== orderId);
+      codOrderStorageMessage.textContent = serverAssignedNewId
+        ? "Your order is saved in our boutique dashboard under Order ID " + order.orderId + " (shown above and in the green WhatsApp button below — use this button so the Order ID matches our records)."
+        : savedToStore
+          ? "Your order is also saved in our boutique dashboard. Please make sure you pressed Send in WhatsApp so we confirm it with you right away."
+          : "Your order is saved in this browser's Orders section. Make sure you press Send on the WhatsApp message so our boutique receives and confirms it.";
       renderCodTrackCard(order);
 
       bag = [];
