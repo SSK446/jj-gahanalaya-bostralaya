@@ -640,10 +640,15 @@ async function handleDeleteOrder(req, res) {
     return;
   }
 
-  await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&status=eq.cancelled", {
+  const deleted = await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&status=eq.cancelled", {
     method: "DELETE"
   });
-  sendJson(req, res, 200, { ok: true });
+  if (!deleted.ok) {
+    console.error("Supabase order delete failed:", deleted.status, JSON.stringify(deleted.data));
+    sendJson(req, res, 502, { ok: false, code: "db_error", savedToStore: false, error: "Could not remove order from database." });
+    return;
+  }
+  sendJson(req, res, 200, { ok: true, savedToStore: true });
 }
 
 async function handleMyOrders(req, res) {
@@ -755,9 +760,13 @@ async function handleAdminUpdateStatus(req, res) {
     headers: { Prefer: "return=representation" },
     body: JSON.stringify(patch)
   });
-  if (!result.ok || !Array.isArray(result.data) || !result.data[0]) {
+  if (!result.ok) {
     console.error("Supabase admin status update failed:", result.status, JSON.stringify(result.data));
     sendJson(req, res, 502, { ok: false, error: "Could not update status in the database." });
+    return;
+  }
+  if (!Array.isArray(result.data) || !result.data[0]) {
+    sendJson(req, res, 404, { ok: false, code: "not_found", error: "Order not found in the database — it may have already been removed." });
     return;
   }
   sendJson(req, res, 200, { ok: true, order: result.data[0] });
