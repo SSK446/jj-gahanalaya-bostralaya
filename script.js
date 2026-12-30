@@ -1018,6 +1018,7 @@
         : "";
       const payment = order.paymentMethod || "Cash on Delivery";
       const status = STATUS_LABELS[order.status] ? order.status : "placed";
+      const isCloudSynced = customerOrders.some((cloudOrder) => cloudOrder.orderId === order.orderId);
       const isCancelled = status === "cancelled";
       const canCancel = status === "placed" || status === "confirmed";
       const items = Array.isArray(order.items) ? order.items : [];
@@ -1049,7 +1050,7 @@
           <div class="orders__item-actions">
             <button class="btn btn--outline btn--full" type="button" data-order-action="buy-again" data-order-id="${escapeAttr(order.orderId)}">Buy Again</button>
             ${canCancel ? `<button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>` : ""}
-            ${isCancelled ? `<button class="btn btn--text btn--full" type="button" data-order-action="remove" data-order-id="${escapeAttr(order.orderId)}">Remove from History</button>` : ""}
+            ${isCancelled ? `<button class="btn btn--text btn--full" type="button" data-order-action="remove" data-order-id="${escapeAttr(order.orderId)}">${isCloudSynced ? "Hide on This Device" : "Clear from This Device"}</button>` : ""}
             <a class="orders__item-wa" href="${escapeAttr(waHref)}" target="_blank" rel="noopener noreferrer">${waLabel}</a>
           </div>
         </div>
@@ -1120,10 +1121,11 @@
     }
     if (!window.confirm(
       "Cancel order " + orderId + " (" + formatPrice(order.total) + ")?\n\n" +
-      "This updates your order status and opens WhatsApp with a cancellation message — press Send in WhatsApp so our boutique is notified."
+      "WhatsApp will open with a cancellation message — press Send in WhatsApp so our boutique confirms and cancels your order."
     )) return;
 
     let businessError = "";
+    let cancelledInStore = false;
 
     if (location.protocol === "http:" || location.protocol === "https:") {
       try {
@@ -1132,13 +1134,15 @@
         const response = await fetchWithTimeout("/api/orders/cancel", {
           method: "POST",
           headers,
-          body: JSON.stringify({ orderId, phone: (order.customer && order.customer.phone) || "" })
+          body: JSON.stringify({ orderId })
         }, 8000);
         const data = await response.json().catch(() => ({}));
-        if (!response.ok && (data.code === "not_cancellable" || data.code === "forbidden")) {
+        if (!response.ok && data.code === "not_cancellable") {
           businessError = data.error || "This order could not be cancelled here. Please message us on WhatsApp.";
+        } else if (response.ok && data && data.cancelledInStore) {
+          cancelledInStore = true;
         }
-      } catch { /* offline or local file — cancel locally and notify on WhatsApp */ }
+      } catch { /* offline or local file — notify on WhatsApp */ }
     }
 
     if (businessError) {
@@ -1146,41 +1150,37 @@
       return;
     }
 
-    const cancelledAt = new Date().toISOString();
-    updateLocalOrderStatus(orderId, "cancelled", cancelledAt);
-    customerOrders = customerOrders.map((savedOrder) => savedOrder.orderId === orderId
-      ? Object.assign({}, savedOrder, { status: "cancelled", cancelledAt })
-      : savedOrder);
-    renderOrders();
+    if (cancelledInStore) {
+      const cancelledAt = new Date().toISOString();
+      updateLocalOrderStatus(orderId, "cancelled", cancelledAt);
+      customerOrders = customerOrders.map((savedOrder) => savedOrder.orderId === orderId
+        ? Object.assign({}, savedOrder, { status: "cancelled", cancelledAt })
+        : savedOrder);
+      renderOrders();
+    }
 
-    // Always open WhatsApp so the boutique owner gets an immediate cancellation alert too
+    // Always open WhatsApp so the boutique owner confirms guest cancellations personally
     const cancelUrl = whatsappUrl(buildCancelMessage(order));
     try { window.open(cancelUrl, "_blank", "noopener,noreferrer"); } catch { /* blocked */ }
-    showToast("Order marked cancelled — press Send in WhatsApp to notify our boutique.");
+    showToast(cancelledInStore
+      ? "Order cancelled — press Send in WhatsApp to notify our boutique."
+      : "Press Send in WhatsApp to complete your cancellation request — our boutique will confirm it.");
   }
 
-  async function handleRemoveOrder(orderId) {
+  function handleRemoveOrder(orderId) {
     const order = getMergedOrders().find((savedOrder) => savedOrder.orderId === orderId);
     if (!order || order.status !== "cancelled") {
       showToast("Only cancelled orders can be removed from history.");
       return;
     }
     persistLocalOrders(getLocalOrders().filter((o) => o.orderId !== orderId));
+    const isCloudSynced = customerOrders.some((o) => o.orderId === orderId);
     customerOrders = customerOrders.filter((o) => o.orderId !== orderId);
     renderOrders();
-
-    if (location.protocol === "http:" || location.protocol === "https:") {
-      try {
-        const headers = { "Content-Type": "application/json" };
-        if (authSession && authSession.access_token) headers.Authorization = "Bearer " + authSession.access_token;
-        await fetchWithTimeout("/api/orders/delete", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ orderId, phone: (order.customer && order.customer.phone) || "" })
-        }, 6000);
-      } catch { /* local removal already succeeded */ }
-    }
-    showToast("Removed from your order history.");
+    // Boutique order records are never deleted from the server — only this browser's view is cleared.
+    showToast(isCloudSynced
+      ? "Hidden on this device for now — synced orders stay safe in your email history."
+      : "Cleared from this device's order history.");
   }
 
   /* =====================================================================

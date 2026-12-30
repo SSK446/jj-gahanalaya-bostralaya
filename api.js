@@ -467,7 +467,7 @@ async function handleCreateOrder(req, res) {
     sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Cross-origin order requests are blocked." });
     return;
   }
-  if (isRateLimited("order:" + getClientIp(req), 20, 10 * 60 * 1000)) {
+  if (isRateLimited("order:" + getClientIp(req), 12, 10 * 60 * 1000)) {
     sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many orders from this connection. Please use WhatsApp to place your order." }, { "Retry-After": "600" });
     return;
   }
@@ -480,6 +480,11 @@ async function handleCreateOrder(req, res) {
   }
 
   const { items, subtotal, shipping, total, customer } = validated;
+  // Extra per-phone cap stops fake-order spam even if an attacker rotates IP addresses.
+  if (isRateLimited("order-phone:" + customer.phone, 8, 60 * 60 * 1000)) {
+    sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Several orders were already placed for this mobile number. Please message us on WhatsApp to place another order." }, { "Retry-After": "3600" });
+    return;
+  }
   const requestedOrderId = String(body.orderId || "").trim().toUpperCase();
   let orderId = /^JJ-\d{8}-[A-Z2-9]{6}$/.test(requestedOrderId) ? requestedOrderId : generateOrderId();
 
@@ -565,8 +570,16 @@ async function handleCancelOrder(req, res) {
   const body = await readJsonBody(req, 8192);
   const orderId = cleanText(body.orderId, 40);
 
-  if (!isDbConfigured()) {
-    sendJson(req, res, 200, { ok: true, savedToStore: false });
+  // A phone number is not proof of identity (browsers auto-fill it from localStorage).
+  // Only a signed-in user whose verified account owns the order may change database status directly.
+  // Guests cancel via WhatsApp confirmation; non-owners get a uniform response (no order-existence oracle).
+  const authUser = await verifyUserToken(req);
+  if (!authUser || !orderId || !isDbConfigured()) {
+    sendJson(req, res, 200, {
+      ok: true,
+      cancelledInStore: false,
+      code: "whatsapp_required"
+    });
     return;
   }
 
@@ -577,18 +590,12 @@ async function handleCancelOrder(req, res) {
     return;
   }
   const order = Array.isArray(lookup.data) ? lookup.data[0] : null;
-  if (!order) {
-    // Order only existed on customer's device — let local cancellation proceed
-    sendJson(req, res, 404, { ok: false, code: "not_found", savedToStore: false, error: "Order is not in the boutique database yet." });
-    return;
-  }
-
-  const authUser = await verifyUserToken(req);
-  const ownerByAccount = canUserAccessOrder(authUser, order);
-  const phoneGiven = last10Digits(body.phone);
-  const phoneMatches = phoneGiven.length === 10 && phoneGiven === last10Digits(order.customer && order.customer.phone);
-  if (!ownerByAccount && !phoneMatches) {
-    sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Could not verify this order. Please cancel by messaging us on WhatsApp." });
+  if (!order || !canUserAccessOrder(authUser, order)) {
+    sendJson(req, res, 200, {
+      ok: true,
+      cancelledInStore: false,
+      code: "whatsapp_required"
+    });
     return;
   }
 
@@ -597,7 +604,7 @@ async function handleCancelOrder(req, res) {
     return;
   }
   if (order.status === "cancelled") {
-    sendJson(req, res, 200, { ok: true, savedToStore: true, alreadyCancelled: true });
+    sendJson(req, res, 200, { ok: true, cancelledInStore: true, savedToStore: true, alreadyCancelled: true });
     return;
   }
 
@@ -617,9 +624,11 @@ async function handleCancelOrder(req, res) {
     return;
   }
 
-  sendJson(req, res, 200, { ok: true, savedToStore: true });
+  sendJson(req, res, 200, { ok: true, cancelledInStore: true, savedToStore: true });
 }
 
+// Removing an order from "Your Orders" only affects the customer's own browser.
+// Boutique order records (including cancelled orders) are never deleted by public endpoints.
 async function handleDeleteOrder(req, res) {
   if (!isSameOrigin(req)) {
     sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Cross-origin request blocked." });
@@ -629,48 +638,8 @@ async function handleDeleteOrder(req, res) {
     sendJson(req, res, 429, { ok: false, code: "rate_limited", error: "Too many requests. Please try again shortly." }, { "Retry-After": "600" });
     return;
   }
-
-  const body = await readJsonBody(req, 8192);
-  const orderId = cleanText(body.orderId, 40);
-
-  if (!isDbConfigured()) {
-    sendJson(req, res, 200, { ok: true, savedToStore: false });
-    return;
-  }
-
-  const lookup = await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&select=*&limit=1");
-  if (!lookup.ok) {
-    sendJson(req, res, 502, { ok: false, code: "db_error", error: "Could not reach order database." });
-    return;
-  }
-  const order = Array.isArray(lookup.data) ? lookup.data[0] : null;
-  if (!order) {
-    sendJson(req, res, 200, { ok: true, savedToStore: false });
-    return;
-  }
-
-  const authUser = await verifyUserToken(req);
-  const ownerByAccount = canUserAccessOrder(authUser, order);
-  const phoneGiven = last10Digits(body.phone);
-  const phoneMatches = phoneGiven.length === 10 && phoneGiven === last10Digits(order.customer && order.customer.phone);
-  if (!ownerByAccount && !phoneMatches) {
-    sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Could not verify this order." });
-    return;
-  }
-  if (order.status !== "cancelled") {
-    sendJson(req, res, 409, { ok: false, code: "not_cancellable", error: "Only cancelled orders can be removed." });
-    return;
-  }
-
-  const deleted = await supabaseFetch("/rest/v1/customer_orders?order_id=eq." + encodeURIComponent(orderId) + "&status=eq.cancelled", {
-    method: "DELETE"
-  });
-  if (!deleted.ok) {
-    console.error("Supabase order delete failed:", deleted.status, JSON.stringify(deleted.data));
-    sendJson(req, res, 502, { ok: false, code: "db_error", savedToStore: false, error: "Could not remove order from database." });
-    return;
-  }
-  sendJson(req, res, 200, { ok: true, savedToStore: true });
+  await readJsonBody(req, 8192);
+  sendJson(req, res, 200, { ok: true, removedFromStore: false, code: "local_only" });
 }
 
 async function handleMyOrders(req, res) {
