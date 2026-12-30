@@ -46,6 +46,10 @@ revoke all on public.customer_orders from anon;
 revoke all on public.customer_orders from authenticated;
 revoke all on public.customer_orders from public;
 
+-- Explicit server-only grant (required when "auto grant API access to new tables" is off in Supabase)
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.customer_orders to service_role;
+
 alter table public.customer_orders enable row level security;
 
 drop policy if exists "Customers can read own orders" on public.customer_orders;
