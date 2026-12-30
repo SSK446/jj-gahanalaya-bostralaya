@@ -581,6 +581,38 @@
     showToast("Order marked as cancelled.");
   }
 
+  function handleRemoveOrder(orderId) {
+    let orders;
+    try {
+      orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
+      if (!Array.isArray(orders)) throw new Error("Saved orders are not valid.");
+    } catch (error) {
+      console.error("Could not load saved COD orders.", error);
+      showToast("Could not load your order history. Please try again.");
+      return;
+    }
+
+    const order = orders.find((savedOrder) => savedOrder.orderId === orderId);
+    if (!order || order.status !== "cancelled") {
+      showToast("Only cancelled orders can be removed.");
+      return;
+    }
+    if (!window.confirm("Permanently remove cancelled order " + orderId + " from your history?")) return;
+
+    try {
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(
+        orders.filter((savedOrder) => savedOrder.orderId !== orderId)
+      ));
+    } catch (error) {
+      console.error("Could not remove the cancelled COD order.", error);
+      showToast("Could not remove this order. Please try again.");
+      return;
+    }
+
+    renderOrders();
+    showToast("Cancelled order removed from your history.");
+  }
+
   function renderOrders() {
     const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
     const ordersEmpty = document.getElementById('ordersEmpty');
@@ -634,7 +666,9 @@
           <span class="orders__item-total">${formatPrice(order.total)}</span>
           <div class="orders__item-actions">
             <button class="btn btn--outline btn--full" type="button" data-order-action="buy-again" data-order-id="${escapeAttr(order.orderId)}">Buy Again</button>
-            ${isCancelled ? '' : `<button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>`}
+            ${isCancelled
+              ? `<button class="btn btn--text btn--full" type="button" data-order-action="remove" data-order-id="${escapeAttr(order.orderId)}">Remove from history</button>`
+              : `<button class="btn btn--text btn--full" type="button" data-order-action="cancel" data-order-id="${escapeAttr(order.orderId)}">Cancel Order</button>`}
           </div>
         </div>
       `;
@@ -721,6 +755,7 @@
     if (!btn) return;
     if (btn.dataset.orderAction === "buy-again") handleBuyAgain(btn.dataset.orderId);
     if (btn.dataset.orderAction === "cancel") handleCancelOrder(btn.dataset.orderId);
+    if (btn.dataset.orderAction === "remove") handleRemoveOrder(btn.dataset.orderId);
   });
 
   codClose.addEventListener("click", closeCod);
