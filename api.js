@@ -123,7 +123,7 @@ const VALID_STATUSES = ["placed", "confirmed", "shipped", "delivered", "cancelle
 /* ---------------- Security headers & responses ---------------- */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://cdn.jsdelivr.net",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data:",
@@ -131,15 +131,16 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'self'"
+  "frame-ancestors 'none'"
 ].join("; ");
 
 function baseHeaders(extra) {
   return Object.assign({
     "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "SAMEORIGIN",
+    "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains"
   }, extra || {});
 }
 
@@ -387,29 +388,34 @@ async function verifyUserToken(req) {
   }
 }
 
-/* ---------------- Admin session tokens (HMAC signed) ---------------- */
-const ADMIN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+/* ---------------- Admin session tokens (HMAC signed, revocable per process) ---------------- */
+const ADMIN_TOKEN_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+// Logout revokes the current session immediately (invalidates old tokens in this running server).
+let adminSessionRevokedBeforeMs = 0;
 
 function adminSecret() {
   return getAdminPassword() + "|" + getSupabaseServiceKey() + "|jj-owner-dashboard";
 }
 
-function signAdminToken(expMs) {
-  return crypto.createHmac("sha256", adminSecret()).update("admin:" + expMs).digest("base64url");
+function signAdminToken(expMs, issuedMs) {
+  return crypto.createHmac("sha256", adminSecret()).update("admin:" + issuedMs + ":" + expMs).digest("base64url");
 }
 
 function createAdminToken() {
-  const expMs = Date.now() + ADMIN_TOKEN_TTL_MS;
-  return { token: expMs + "." + signAdminToken(expMs), expiresAt: new Date(expMs).toISOString() };
+  const issuedMs = Date.now();
+  const expMs = issuedMs + ADMIN_TOKEN_TTL_MS;
+  return { token: issuedMs + "." + expMs + "." + signAdminToken(expMs, issuedMs), expiresAt: new Date(expMs).toISOString() };
 }
 
 function verifyAdminToken(token) {
   const parts = String(token || "").split(".");
-  if (parts.length !== 2) return false;
-  const expMs = Number(parts[0]);
-  if (!Number.isFinite(expMs) || expMs < Date.now()) return false;
-  const expected = Buffer.from(signAdminToken(expMs));
-  const actual = Buffer.from(parts[1]);
+  if (parts.length !== 3) return false;
+  const issuedMs = Number(parts[0]);
+  const expMs = Number(parts[1]);
+  if (!Number.isFinite(issuedMs) || !Number.isFinite(expMs) || expMs < Date.now()) return false;
+  if (issuedMs < adminSessionRevokedBeforeMs) return false;
+  const expected = Buffer.from(signAdminToken(expMs, issuedMs));
+  const actual = Buffer.from(parts[2]);
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
@@ -780,6 +786,20 @@ async function handleAdminLogin(req, res) {
   sendJson(req, res, 200, Object.assign({ ok: true }, createAdminToken()));
 }
 
+async function handleAdminLogout(req, res) {
+  if (!isSameOrigin(req)) {
+    sendJson(req, res, 403, { ok: false, error: "Cross-origin request blocked." });
+    return;
+  }
+  if (!isAdminRequest(req)) {
+    sendJson(req, res, 401, { ok: false, error: "Your admin session expired or is invalid. Please sign in again." });
+    return;
+  }
+  // Invalidate currently issued admin sessions in this running server instance.
+  adminSessionRevokedBeforeMs = Date.now();
+  sendJson(req, res, 200, { ok: true });
+}
+
 async function handleAdminOrders(req, res) {
   if (!isAdminRequest(req)) {
     sendJson(req, res, 401, { ok: false, error: "Your admin session expired or is invalid. Please sign in again." });
@@ -957,7 +977,8 @@ function handleStatic(req, res, rawPathname) {
   const publicRootFiles = {
     "/styles.css": "styles.css",
     "/script.js": "script.js",
-    "/admin.js": "admin.js"
+    "/admin.js": "admin.js",
+    "/supabase.min.js": "supabase.min.js"
   };
   if (publicRootFiles[pathname]) {
     serveFile(req, res, path.join(BASE_DIR, publicRootFiles[pathname]), { noCache: true });
@@ -1028,6 +1049,7 @@ const server = http.createServer((req, res) => {
     if (method === "POST" && pathname === "/api/orders/delete") { run(handleDeleteOrder); return; }
     if (method === "POST" && pathname === "/api/my-orders") { run(handleMyOrders); return; }
     if (method === "POST" && pathname === "/api/admin/login") { run(handleAdminLogin); return; }
+    if (method === "POST" && pathname === "/api/admin/logout") { run(handleAdminLogout); return; }
     if (method === "GET" && pathname === "/api/admin/orders") { run(handleAdminOrders); return; }
     if (method === "POST" && pathname === "/api/admin/orders/status") { run(handleAdminUpdateStatus); return; }
 

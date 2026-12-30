@@ -490,9 +490,18 @@
   loginForm.addEventListener("submit", handleLogin);
 
   logoutBtn.addEventListener("click", () => {
+    const activeToken = token;
     setToken("");
     orders = [];
     showLogin("Signed out of the owner dashboard.");
+    // Revoke this session on the server too so a copied token stops working immediately.
+    if (activeToken && (location.protocol === "http:" || location.protocol === "https:")) {
+      fetch("/api/admin/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + activeToken },
+        body: "{}"
+      }).catch(() => { /* local token already cleared */ });
+    }
   });
 
   filtersEl.addEventListener("click", (event) => {

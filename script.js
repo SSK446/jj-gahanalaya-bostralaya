@@ -1254,7 +1254,8 @@
     if (supabaseSdkPromise) return supabaseSdkPromise;
     supabaseSdkPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      // Self-hosted, pinned @supabase/supabase-js@2.121.0 (official npm UMD build) — no third-party CDN needed.
+      script.src = "/supabase.min.js";
       script.async = true;
       script.onload = () => {
         if (window.supabase && typeof window.supabase.createClient === "function") resolve(window.supabase);
