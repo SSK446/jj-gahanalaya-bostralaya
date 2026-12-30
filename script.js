@@ -196,6 +196,9 @@
     $$("[data-store-whatsapp]").forEach((el) => {
       el.href = whatsappUrl(el.dataset.waMessage || defaultGreeting());
     });
+    $$("#detailWhatsapp, #codWhatsappLink, #cartWhatsapp").forEach((el) => {
+      el.href = whatsappUrl(defaultGreeting());
+    });
     $$("[data-store-email]").forEach((el) => {
       const email = String(STORE_CONFIG.email || "").trim();
       el.hidden = !email;
