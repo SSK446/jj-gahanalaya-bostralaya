@@ -15,17 +15,14 @@
      • freeShipping / shippingFee : Delivery rules (also used to validate orders on server).
      ===================================================================== */
   const STORE_CONFIG = {
-    whatsapp: "919864012345",
+    whatsapp: "919394165327",
     phoneDisplay: "",
     email: "",
     addressLines: [
-      "12 Bharalu Road, Paltan Bazaar",
-      "Guwahati, Assam 781008"
+      "Natun Bazar, Sarthebari",
+      "Barpeta, Assam 781307"
     ],
-    hoursLines: [
-      "Tuesday – Saturday · 10:30am – 7pm",
-      "Sunday · 11am – 5pm · Monday closed"
-    ],
+    hoursLines: [],
     mapsUrl: "",
     instagramUrl: "",
     facebookUrl: "",
@@ -185,8 +182,12 @@
     $$("[data-store-address]").forEach((el) => {
       el.innerHTML = STORE_CONFIG.addressLines.map(escapeHtml).join("<br />");
     });
+    const hours = Array.isArray(STORE_CONFIG.hoursLines) ? STORE_CONFIG.hoursLines : [];
     $$("[data-store-hours]").forEach((el) => {
-      el.innerHTML = STORE_CONFIG.hoursLines.map(escapeHtml).join("<br />");
+      el.innerHTML = hours.map(escapeHtml).join("<br />");
+    });
+    $$("[data-store-hours-row]").forEach((row) => {
+      row.hidden = hours.length === 0;
     });
     $$("[data-store-phone]").forEach((el) => {
       el.href = "tel:+" + cleanWhatsappDigits();
