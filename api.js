@@ -551,7 +551,17 @@ function handleHealth(req, res) {
     ok: true,
     dbConfigured: isDbConfigured(),
     customerAuthConfigured: Boolean(getSupabaseUrl() && getSupabaseAnonKey()),
-    adminConfigured: Boolean(getAdminPassword())
+    adminConfigured: Boolean(getAdminPassword()),
+    _diag: {
+      xff: req.headers["x-forwarded-for"] || null,
+      cfConnectingIp: req.headers["cf-connecting-ip"] || null,
+      xRealIp: req.headers["x-real-ip"] || null,
+      trueClientIp: req.headers["true-client-ip"] || null,
+      forwarded: req.headers["forwarded"] || null,
+      hasCfRay: Boolean(req.headers["cf-ray"]),
+      ipHeaderNames: Object.keys(req.headers).filter((k) => k.startsWith("x-") || k === "forwarded" || k.includes("ip")),
+      socketIp: req.socket && req.socket.remoteAddress
+    }
   });
 }
 
