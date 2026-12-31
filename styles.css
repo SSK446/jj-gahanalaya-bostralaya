@@ -2364,8 +2364,7 @@ p { text-wrap: pretty; }
 
 .admin-login { display: flex; justify-content: center; padding: 40px 0; }
 .admin-login__card { background: var(--paper); border: 1px solid var(--line); padding: 38px; max-width: 460px; width: 100%; box-shadow: 0 18px 50px rgba(30, 51, 46, 0.07); }
-.admin-login__card h1 { font-size: 38px; margin-bottom: 12px; }
-.admin-login__card > .admin-muted { margin-bottom: 24px; line-height: 1.65; }
+.admin-login__card h1 { font-size: 38px; margin-bottom: 24px; }
 .admin-login__form { display: grid; gap: 14px; }
 .admin-login__form label { font-size: 12px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
 .admin-login__form input { width: 100%; padding: 13px 15px; border: 1px solid var(--line); background: #fff; font-size: 16px; }
