@@ -468,6 +468,55 @@ function safeEqualStrings(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function getAdminPasswordHash() {
+  return String(process.env.ADMIN_PASSWORD_HASH || "").trim();
+}
+
+// Supports ADMIN_PASSWORD_HASH values in the format:
+// scrypt$N$r$p$saltBase64Url$hashBase64Url
+// The plaintext ADMIN_PASSWORD fallback remains for existing Render setups.
+function verifyAdminPassword(password) {
+  const candidate = String(password || "");
+  if (!candidate) return false;
+
+  const storedHash = getAdminPasswordHash();
+  if (storedHash) {
+    const parts = storedHash.split("$");
+    if (parts.length !== 6 || parts[0] !== "scrypt") return false;
+
+    const N = Number(parts[1]);
+    const r = Number(parts[2]);
+    const p = Number(parts[3]);
+    if (!Number.isInteger(N) || !Number.isInteger(r) || !Number.isInteger(p) || N < 16384 || N > 1048576) {
+      return false;
+    }
+
+    let salt;
+    let expected;
+    try {
+      salt = Buffer.from(parts[4], "base64url");
+      expected = Buffer.from(parts[5], "base64url");
+    } catch {
+      return false;
+    }
+    if (salt.length < 16 || expected.length < 32) return false;
+
+    let actual;
+    try {
+      actual = crypto.scryptSync(candidate, salt, expected.length, {
+        N, r, p, maxmem: 96 * 1024 * 1024
+      });
+    } catch {
+      return false;
+    }
+
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  }
+
+  const currentPassword = getAdminPassword();
+  return Boolean(currentPassword) && safeEqualStrings(candidate, currentPassword);
+}
+
 /* ---------------- Validation & order helpers ---------------- */
 function cleanText(value, maxLen) {
   return String(value == null ? "" : value)
@@ -837,7 +886,7 @@ async function handleAdminLogin(req, res) {
   }
   const body = await readJsonBody(req, 4096);
   const password = String(body.password || "");
-  if (!password || !safeEqualStrings(password, getAdminPassword())) {
+  if (!password || !verifyAdminPassword(password)) {
     sendJson(req, res, 401, { ok: false, error: "Incorrect password. Please try again." });
     return;
   }
