@@ -141,6 +141,8 @@ function baseHeaders(extra) {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains"
   }, extra || {});
 }
@@ -190,26 +192,40 @@ function normalizeIp(value) {
   return net.isIP(s) ? s : "";
 }
 
+function isTrustedProxyIp(ip) {
+  if (!ip) return false;
+  if (ip === "127.0.0.1" || ip === "::1") return true;
+  // Internal addresses used by reverse proxies/routers on Render, Docker and local networks.
+  if (/^10\./.test(ip)) return true;
+  if (/^192\.168\./.test(ip)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(ip)) return true;
+  if (/^f[cd][0-9a-f]{2}:/i.test(ip)) return true;
+  if (/^fe80:/i.test(ip)) return true;
+  return false;
+}
+
 function getClientIp(req) {
   const socketIp = normalizeIp(req.socket && req.socket.remoteAddress);
-  // Render fronts every app with Cloudflare, and Render's local router forwards to the app from loopback.
-  // Cloudflare OVERWRITES cf-connecting-ip with the real client TCP peer IP (verified live: spoofed
-  // X-Forwarded-For entries never change cf-connecting-ip). Only trust it from a loopback proxy peer
-  // so direct non-Cloudflare deployments cannot spoof this header.
-  if (socketIp === "127.0.0.1" || socketIp === "::1") {
+
+  // Forwarded headers are trustworthy only when the direct TCP peer is our reverse proxy.
+  // A direct internet client can send arbitrary X-Forwarded-For/CF headers, so ignore them there.
+  if (isTrustedProxyIp(socketIp)) {
+    // Cloudflare overwrites cf-connecting-ip with the real client TCP peer IP.
     const cfIp = normalizeIp(req.headers["cf-connecting-ip"]);
     if (cfIp) return cfIp;
-  }
-  // Fallback for non-Cloudflare deployments: use the rightmost XFF entry (closest to the proxy)
-  // rather than attacker-controlled leftmost entries, or the direct socket peer.
-  const forwarded = String(req.headers["x-forwarded-for"] || "");
-  if (forwarded) {
-    const parts = forwarded.split(",");
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const candidate = normalizeIp(parts[i]);
-      if (candidate) return candidate;
+
+    // Fallback for other proxies: use the rightmost XFF entry added by the immediate trusted proxy,
+    // rather than attacker-controlled leftmost entries.
+    const forwarded = String(req.headers["x-forwarded-for"] || "");
+    if (forwarded) {
+      const parts = forwarded.split(",");
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const candidate = normalizeIp(parts[i]);
+        if (candidate) return candidate;
+      }
     }
   }
+
   return socketIp || "unknown";
 }
 
@@ -245,10 +261,18 @@ function isSameOrigin(req) {
   if (!origin || origin === "null") return false;
   try {
     const parsed = new URL(origin);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const canonical = new URL(getCanonicalOrigin());
     const host = parsed.host.toLowerCase();
-    if (host === new URL(getCanonicalOrigin()).host.toLowerCase()) return true;
-    return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) && host === String(req.headers.host || "").toLowerCase();
+
+    if (host === canonical.host.toLowerCase()) {
+      // The production canonical site is HTTPS-only. Do not allow an HTTP Origin claiming the same host.
+      return parsed.protocol === canonical.protocol;
+    }
+
+    // Local development remains available over HTTP, but only when the Host header matches the Origin.
+    return parsed.protocol === "http:" &&
+      /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) &&
+      host === String(req.headers.host || "").toLowerCase();
   } catch {
     return false;
   }
@@ -484,6 +508,12 @@ function isValidClientOrderId(value) {
   return allowedDates.includes(match[1]);
 }
 
+// Order IDs are also used in PostgREST query filters. Restrict them to a small,
+// unambiguous character set so filter separators/parentheses/quotes cannot be injected.
+function isSafeOrderId(value) {
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{3,39}$/.test(String(value || ""));
+}
+
 function validateOrderPayload(body) {
   if (!body || typeof body !== "object") return { error: "Invalid order payload." };
   const rawItems = Array.isArray(body.items) ? body.items : [];
@@ -667,6 +697,10 @@ async function handleCancelOrder(req, res) {
 
   const body = await readJsonBody(req, 8192);
   const orderId = cleanText(body.orderId, 40);
+  if (!isSafeOrderId(orderId)) {
+    sendJson(req, res, 400, { ok: false, code: "invalid_order", error: "Invalid order ID." });
+    return;
+  }
 
   // A phone number is not proof of identity (browsers auto-fill it from localStorage).
   // Only a signed-in user whose verified account owns the order may change database status directly.
@@ -862,7 +896,7 @@ async function handleAdminUpdateStatus(req, res) {
   const body = await readJsonBody(req, 8192);
   const orderId = cleanText(body.orderId, 40);
   const status = cleanText(body.status, 20).toLowerCase();
-  if (!orderId || !VALID_STATUSES.includes(status)) {
+  if (!isSafeOrderId(orderId) || !VALID_STATUSES.includes(status)) {
     sendJson(req, res, 400, { ok: false, error: "Invalid order ID or status." });
     return;
   }
@@ -1088,7 +1122,11 @@ if (require.main === module) {
   server.listen(PORT, "0.0.0.0", () => {
     console.log("JJ Gahanalaya and Bostralaya server listening on port " + PORT);
     console.log("Storefront: http://localhost:" + PORT + "  |  Owner dashboard: http://localhost:" + PORT + "/admin");
-    if (!getAdminPassword()) console.log("Note: ADMIN_PASSWORD not set — owner dashboard login is disabled until added.");
+    if (!getAdminPassword()) {
+      console.log("Note: ADMIN_PASSWORD not set — owner dashboard login is disabled until added.");
+    } else if (getAdminPassword().length < 12) {
+      console.log("Security note: ADMIN_PASSWORD is shorter than 12 characters. Use a long random password in Render Environment settings.");
+    }
     if (!isDbConfigured()) console.log("Note: Supabase service key not set — orders are confirmed via WhatsApp + browser history only.");
   });
 }

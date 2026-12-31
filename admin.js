@@ -452,7 +452,8 @@
 
   function csvCell(value) {
     let s = String(value == null ? "" : value);
-    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    // Neutralize CSV formula injection, including leading spaces/control characters before =, +, - or @.
+    if (/^[\s\u0000-\u001F]*[=+\-@]/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   }
 
