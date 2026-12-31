@@ -572,8 +572,9 @@
     detailAdd.textContent = "Add to Bag · " + formatPrice(currentProduct.price * detailQtyValue);
   }
 
-  function openDetail(card) {
+  function openDetail(card, options) {
     closeMobileNav();
+    const detailOptions = options || {};
     currentProduct = {
       id: card.dataset.id,
       name: card.dataset.name,
@@ -621,7 +622,9 @@
     detailQty.textContent = "1";
     updateDetailAddLabel();
     updateDetailWhatsapp();
-    showLayer(productModal, detailOverlay, closeDetail, detailClose);
+    showLayer(productModal, detailOverlay, closeDetail, detailClose, {
+      returnFocus: detailOptions.returnFocus || undefined
+    });
   }
 
   function updateDetailWhatsapp() {
@@ -1750,7 +1753,7 @@
 
   window.addEventListener("resize", () => {
     if (!mobileNav.hidden) updateMobileNavPosition();
-    if (window.innerWidth > 760 && !mobileNav.hidden) closeMobileNav();
+    if (window.innerWidth > 980 && !mobileNav.hidden) closeMobileNav();
   }, { passive: true });
 
   /* ---------- Scroll reveal ---------- */
@@ -1779,6 +1782,24 @@
     revealItems.forEach((el) => el.classList.add("is-visible"));
   }
 
+  /* ---------- Shared product navigation for showcase rails/cards ---------- */
+  window.JJStore = {
+    applyFilter,
+    openProductById(id, options) {
+      const opts = options || {};
+      const card = document.querySelector('.product[data-id="' + id + '"]');
+      if (!card) return false;
+
+      if (opts.filter) {
+        const filterBtn = document.querySelector('.filter[data-filter="' + opts.filter + '"]');
+        if (filterBtn && !filterBtn.classList.contains("is-active")) filterBtn.click();
+      }
+
+      openDetail(card, { returnFocus: opts.returnFocus || undefined });
+      return true;
+    }
+  };
+
   /* ---------- Initial boot ---------- */
   bag = loadBag();
   localOrders = getLocalOrders();
@@ -1806,12 +1827,62 @@
   });
   const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  function openCatalogProduct(id) {
+  function openCatalogProduct(id, sourceEl) {
     if (!id) return;
     const card = document.querySelector('.product[data-id="' + id + '"]');
     if (!card) return;
-    const trigger = card.querySelector(".product__title-btn") || card.querySelector(".product__add");
-    if (trigger) trigger.click();
+
+    const source = sourceEl && sourceEl.closest ? sourceEl : null;
+    const fromGahanalaya = Boolean(source && source.closest("#gahanalaya"));
+    const inCanonicalCollection = Boolean(source && source.closest("#collection"));
+    const store = window.JJStore;
+
+    let filter = null;
+    let returnFocus = null;
+    let destination = null;
+    let sectionHash = "";
+
+    if (fromGahanalaya) {
+      destination = document.getElementById("ghCollection");
+      sectionHash = "#ghCollection";
+      const indexButton = document.querySelector('.gh-list-btn[data-open-product="' + id + '"]');
+      if (indexButton) {
+        // Focus updates the cream index preview; preventScroll keeps the section jump explicit below.
+        try { indexButton.focus({ preventScroll: true }); } catch { indexButton.focus(); }
+        returnFocus = indexButton;
+      }
+    } else if (!inCanonicalCollection) {
+      destination = document.getElementById("collection");
+      sectionHash = "#collection";
+      filter = card.dataset.category === "accessories" ? "accessories" : "clothing";
+      returnFocus = card.querySelector(".product__title-btn") || card.querySelector(".product__add");
+    }
+
+    if (destination) {
+      const scrollMargin = Number.parseFloat(window.getComputedStyle(destination).scrollMarginTop) || 84;
+      const destinationTop = destination.getBoundingClientRect().top + window.scrollY - scrollMargin;
+      const root = document.documentElement;
+      const previousScrollBehavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
+      window.scrollTo(0, Math.max(0, destinationTop));
+      root.style.scrollBehavior = previousScrollBehavior;
+
+      if (sectionHash && window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", sectionHash);
+      }
+    }
+
+    card.classList.remove("is-spotlight");
+    void card.offsetWidth;
+    card.classList.add("is-spotlight");
+    window.setTimeout(() => card.classList.remove("is-spotlight"), 2800);
+
+    if (store && typeof store.openProductById === "function") {
+      store.openProductById(id, { filter, returnFocus });
+    } else {
+      const trigger = card.querySelector(".product__title-btn") || card.querySelector(".product__add");
+      if (trigger) trigger.click();
+    }
   }
 
   /* Shared delegate for showcase buttons/cards opening the real detail modal */
@@ -1819,7 +1890,7 @@
     const trigger = event.target.closest("[data-open-product]");
     if (!trigger) return;
     event.preventDefault();
-    openCatalogProduct(trigger.dataset.openProduct);
+    openCatalogProduct(trigger.dataset.openProduct, trigger);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -1827,7 +1898,7 @@
     if (!el) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      openCatalogProduct(el.dataset.openProduct);
+      openCatalogProduct(el.dataset.openProduct, el);
     }
   });
 
@@ -2126,7 +2197,7 @@
         o.hit.addEventListener("blur", () => { o.el.classList.remove("is-focus"); if (hov === i) setHover(-1); });
         o.hit.addEventListener("click", (event) => {
           if (dragMoved) { event.preventDefault(); return; }
-          openCatalogProduct(o.id);
+          openCatalogProduct(o.id, o.hit);
         });
         o.hit.addEventListener("keydown", (event) => {
           if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -2271,10 +2342,7 @@
     });
     if (listBtns.length) setPreview(0);
 
-    /* Scroll progress for G1 parallax and G2 headline colour fill */
-    const ghHero = ghWorld.querySelector(".gh-hero");
-    const ghGhost = ghWorld.querySelector(".gh-ghost");
-    const ghMedallion = ghWorld.querySelector(".gh-medallion-wrap");
+    /* Scroll progress for the G2 headline colour fill */
     const ghIndex = ghWorld.querySelector(".gh-index");
     const headlineLines = ghIndex ? Array.from(ghIndex.querySelectorAll(".gh-headline > div")) : [];
     const hexToRgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
@@ -2283,15 +2351,6 @@
     const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
     function updateGhScroll() {
-      if (ghHero && !reduceMotion) {
-        const r = ghHero.getBoundingClientRect();
-        const vh = window.innerHeight || 800;
-        if (r.bottom > -80 && r.top < vh + 80) {
-          const p = clampNum(-r.top / Math.max(1, r.height), 0, 1);
-          if (ghGhost) ghGhost.style.transform = "translate(-50%," + (-p * 54).toFixed(1) + "px)";
-          if (ghMedallion) ghMedallion.style.transform = "translateY(" + (p * 34).toFixed(1) + "px)";
-        }
-      }
       if (ghIndex && headlineLines.length) {
         const r = ghIndex.getBoundingClientRect();
         const vh = window.innerHeight || 800;
