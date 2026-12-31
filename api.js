@@ -1110,6 +1110,34 @@ const server = http.createServer((req, res) => {
   sendText(req, res, 405, "Method not allowed", "text/plain; charset=utf-8", { Allow: "GET, HEAD" });
 });
 
+function startRenderSelfWarm() {
+  const externalUrl = String(process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
+  if (process.env.RENDER !== "true" || !externalUrl) return;
+
+  const healthUrl = externalUrl + "/api/health";
+  const ping = async () => {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 20000);
+      const response = await fetch(healthUrl + "?selfwarm=" + Date.now(), {
+        signal: controller.signal,
+        cache: "no-store"
+      });
+      clearTimeout(timeout);
+      if (!response.ok) console.warn("Self-warm health check returned HTTP " + response.status);
+    } catch (error) {
+      console.warn("Self-warm health check failed:", error && error.message ? error.message : error);
+    }
+  };
+
+  // Render free services can sleep after idle periods. Once this instance is awake,
+  // a public-URL ping every 8 minutes keeps the route/edge path active.
+  const initialTimer = setTimeout(ping, 60 * 1000);
+  const intervalTimer = setInterval(ping, 8 * 60 * 1000);
+  if (typeof initialTimer.unref === "function") initialTimer.unref();
+  if (typeof intervalTimer.unref === "function") intervalTimer.unref();
+}
+
 if (require.main === module) {
   server.on("error", (err) => {
     if (err && err.code === "EADDRINUSE") {
@@ -1128,6 +1156,7 @@ if (require.main === module) {
       console.log("Security note: ADMIN_PASSWORD is shorter than 12 characters. Use a long random password in Render Environment settings.");
     }
     if (!isDbConfigured()) console.log("Note: Supabase service key not set — orders are confirmed via WhatsApp + browser history only.");
+    startRenderSelfWarm();
   });
 }
 
