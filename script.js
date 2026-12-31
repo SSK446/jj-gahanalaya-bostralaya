@@ -296,12 +296,56 @@
     }
   }
 
+  function sanitizeBag() {
+    const clean = [];
+    const merged = new Map();
+
+    for (const raw of Array.isArray(bag) ? bag : []) {
+      if (!raw || typeof raw !== "object") continue;
+      const product = findCatalogProduct(raw.id, raw.name);
+      if (!product) continue;
+
+      let size = typeof raw.size === "string" ? raw.size.trim() : "";
+      if (!product.sizes.includes(size)) size = product.sizes[0] || "Free Size";
+
+      let qty = Math.floor(Number(raw.qty));
+      if (!Number.isFinite(qty)) qty = 1;
+      qty = Math.min(10, Math.max(1, qty));
+
+      const key = product.id + "::" + size;
+      const existing = merged.get(key);
+      if (existing) {
+        existing.qty = Math.min(10, existing.qty + qty);
+      } else {
+        const entry = {
+          key,
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          image: product.image,
+          size,
+          qty
+        };
+        merged.set(key, entry);
+        clean.push(entry);
+      }
+    }
+
+    bag = clean;
+    return bag;
+  }
+
   function saveBag() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bag)); } catch { /* storage unavailable */ }
   }
 
   function subtotal() {
-    return bag.reduce((sum, item) => sum + item.price * item.qty, 0);
+    return bag.reduce((sum, item) => {
+      const product = findCatalogProduct(item.id, item.name);
+      const price = product ? product.price : Math.max(0, Number(item.price) || 0);
+      const qty = Math.min(10, Math.max(0, Math.floor(Number(item.qty) || 0)));
+      return sum + price * qty;
+    }, 0);
   }
 
   function shippingFor(amount) {
@@ -747,6 +791,10 @@
   }
 
   function openCod() {
+    sanitizeBag();
+    saveBag();
+    renderBag();
+
     if (bag.length === 0) {
       showToast("Your bag is empty — add a piece first.");
       return;
@@ -1802,6 +1850,8 @@
 
   /* ---------- Initial boot ---------- */
   bag = loadBag();
+  bag = sanitizeBag();
+  saveBag();
   localOrders = getLocalOrders();
   $("#year").textContent = String(new Date().getFullYear());
   document.body.classList.remove("no-scroll");

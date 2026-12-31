@@ -110,8 +110,10 @@ function loadShippingRules() {
     const js = fs.readFileSync(path.join(BASE_DIR, "script.js"), "utf8");
     const freeMatch = js.match(/freeShipping\s*:\s*(\d+)/);
     const feeMatch = js.match(/shippingFee\s*:\s*(\d+)/);
-    if (freeMatch) freeShipping = Number(freeMatch[1]);
-    if (feeMatch) shippingFee = Number(feeMatch[1]);
+    const parsedFree = freeMatch ? Number(freeMatch[1]) : NaN;
+    const parsedFee = feeMatch ? Number(feeMatch[1]) : NaN;
+    if (Number.isFinite(parsedFree) && parsedFree >= 0) freeShipping = parsedFree;
+    if (Number.isFinite(parsedFee) && parsedFee >= 0) shippingFee = parsedFee;
   } catch { /* defaults above */ }
   return { freeShipping, shippingFee };
 }
@@ -561,8 +563,19 @@ function validateOrderPayload(body) {
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const shipping = subtotal === 0 || subtotal >= SHIPPING_RULES.freeShipping ? 0 : SHIPPING_RULES.shippingFee;
+  const total = subtotal + shipping;
 
-  return { items, subtotal, shipping, total: subtotal + shipping, customer };
+  if (
+    !Number.isFinite(subtotal) || subtotal < 0 ||
+    !Number.isFinite(shipping) || shipping < 0 ||
+    !Number.isFinite(total) || total < 0 ||
+    total !== subtotal + shipping ||
+    total > 10_000_000
+  ) {
+    return { error: "Order total could not be validated. Please refresh the page and try again." };
+  }
+
+  return { items, subtotal, shipping, total, customer };
 }
 
 function canUserAccessOrder(user, order) {
