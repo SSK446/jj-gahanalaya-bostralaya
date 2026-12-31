@@ -26,7 +26,7 @@
   --brand-serif: "Cormorant Garamond", Georgia, serif;
   --sans: "Inter", "Helvetica Neue", Arial, sans-serif;
   --assamese: "Noto Serif Bengali", "Nirmala UI", sans-serif;
-  --display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --display: "Cinzel", "Cormorant Garamond", Georgia, "Times New Roman", serif;
 
   --container: 1240px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -251,7 +251,7 @@ input, textarea, select { font: inherit; color: inherit; }
   white-space: nowrap;
 }
 .brand__name {
-  font-family: var(--brand-serif);
+  font-family: var(--display);
   font-size: 25px;
   font-weight: 600;
   letter-spacing: 0.05em;
