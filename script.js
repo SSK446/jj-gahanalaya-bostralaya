@@ -490,9 +490,30 @@
   /* =====================================================================
      Layer (modal / drawer) management, focus trap & inert background
      ===================================================================== */
+  const scrollLockDialogs = [productModal, sizeModal, cartDrawer, codModal].filter(Boolean);
+
+  function isScrollLocked() {
+    return openLayers.length > 0 ||
+      !mobileNav.hidden ||
+      scrollLockDialogs.some((el) => !el.hidden);
+  }
+
+  let scrollLockActive = false;
+
   function syncBodyScroll() {
-    const anyOpen = openLayers.length > 0 || !mobileNav.hidden;
-    document.body.classList.toggle("no-scroll", anyOpen);
+    const lock = isScrollLocked();
+    if (lock && !scrollLockActive) {
+      const headerTop = header ? Math.round(header.getBoundingClientRect().top) : 0;
+      document.documentElement.style.setProperty("--locked-header-top", Math.max(0, headerTop) + "px");
+    }
+    scrollLockActive = lock;
+    document.documentElement.classList.toggle("no-scroll", lock);
+    document.body.classList.toggle("no-scroll", lock);
+  }
+
+  function focusWithoutScroll(el) {
+    if (!el || typeof el.focus !== "function") return;
+    try { el.focus({ preventScroll: true }); } catch { el.focus(); }
   }
 
   function syncInert() {
@@ -520,7 +541,7 @@
     });
     syncBodyScroll();
     syncInert();
-    if (initialFocus && typeof initialFocus.focus === "function") initialFocus.focus();
+    if (initialFocus) focusWithoutScroll(initialFocus);
   }
 
   function hideLayer(el, overlay, options) {
@@ -546,12 +567,12 @@
       const canFocusReturn = returnTarget && document.contains(returnTarget) && !returnTarget.disabled &&
         typeof returnTarget.focus === "function";
       if (top) {
-        if (canFocusReturn && top.el.contains(returnTarget)) returnTarget.focus();
-        else top.el.focus();
+        if (canFocusReturn && top.el.contains(returnTarget)) focusWithoutScroll(returnTarget);
+        else focusWithoutScroll(top.el);
       } else if (canFocusReturn && !returnTarget.closest("[hidden], #cartDrawer, #productModal, #codModal")) {
-        returnTarget.focus();
+        focusWithoutScroll(returnTarget);
       } else {
-        cartToggle.focus();
+        focusWithoutScroll(cartToggle);
       }
     }
   }
@@ -560,6 +581,81 @@
     return $$('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])', container)
       .filter((el) => !el.hidden && el.getClientRects().length > 0);
   }
+
+  /* Extra touch guard for mobile WebViews / iOS where root overflow lock can be bypassed:
+     swipes outside the active layer never move the page, and inner scrollers cannot chain out. */
+  let touchStartX = 0;
+  let touchStartY = 0;
+
+  function getActiveScrollLayer() {
+    const top = openLayers[openLayers.length - 1];
+    if (top && !top.el.hidden) return top.el;
+    if (!mobileNav.hidden) return mobileNav;
+    return null;
+  }
+
+  function findInnerScroller(target, boundary) {
+    let node = target;
+    while (node && node !== boundary && node.nodeType === 1) {
+      const style = window.getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  document.addEventListener("touchstart", (event) => {
+    const t = event.touches[0];
+    if (t) {
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchmove", (event) => {
+    if (!isScrollLocked() || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+
+    const layer = getActiveScrollLayer();
+    if (!layer || !layer.contains(event.target)) {
+      event.preventDefault();
+      return;
+    }
+
+    if (Math.abs(dx) > Math.abs(dy)) return;
+
+    const layerScrollable = /(auto|scroll)/.test(window.getComputedStyle(layer).overflowY) && layer.scrollHeight > layer.clientHeight + 1;
+    const scroller = findInnerScroller(event.target, layer) || (layerScrollable ? layer : null);
+    if (!scroller) {
+      event.preventDefault();
+      return;
+    }
+    const atTop = scroller.scrollTop <= 0;
+    const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+    if ((dy > 0 && atTop) || (dy < 0 && atBottom)) event.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener("wheel", (event) => {
+    if (!isScrollLocked() || event.defaultPrevented) return;
+    const layer = getActiveScrollLayer();
+    if (!layer || !layer.contains(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    const layerScrollable = /(auto|scroll)/.test(window.getComputedStyle(layer).overflowY) && layer.scrollHeight > layer.clientHeight + 1;
+    const scroller = findInnerScroller(event.target, layer) || (layerScrollable ? layer : null);
+    if (!scroller) {
+      event.preventDefault();
+      return;
+    }
+    const atTop = scroller.scrollTop <= 0;
+    const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+    if ((event.deltaY < 0 && atTop) || (event.deltaY > 0 && atBottom)) event.preventDefault();
+  }, { passive: false });
 
   function showToast(message) {
     toast.textContent = message;
@@ -583,11 +679,11 @@
   }
 
   function openMobileNav() {
-    updateMobileNavPosition();
     mobileNav.hidden = false;
     menuToggle.setAttribute("aria-expanded", "true");
     menuToggle.setAttribute("aria-label", "Close menu");
     syncBodyScroll();
+    updateMobileNavPosition();
   }
 
   function closeMobileNav() {
