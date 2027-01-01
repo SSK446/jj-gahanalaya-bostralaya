@@ -1,0 +1,32 @@
+# CodeRabbit configuration — https://docs.coderabbit.ai/reference/configuration
+# Schema-validated against https://coderabbit.ai/integrations/schema.v2.json
+language: "en"
+enable_free_tier: true
+tone_instructions: "Clear, practical, and concise. Explain why a finding matters for a small COD boutique website and show exact fixed code when suggesting changes."
+reviews:
+  profile: "chill"
+  auto_approvals:
+    enabled: false
+  request_changes_workflow: false
+  high_level_summary: true
+  review_status: true
+  poem: false
+  auto_review:
+    enabled: true
+    base_branches:
+      - "main"
+    drafts: false
+  path_filters:
+    - "!**/package-lock.json"
+    - "!**/supabase.min.js"
+  path_instructions:
+    - path: "api.js"
+      instructions: "Zero runtime npm dependencies (Node built-ins only). Keep all /api/* error responses JSON via sendJson and never leak stack traces or internal error messages. Never expose SUPABASE_SERVICE_ROLE_KEY or customer PII to unauthorized callers. Preserve guest COD checkout without forced login or forced email. Preserve admin HMAC verification (timingSafeEqual), token TTL, and per-IP rate limits. Every value interpolated into a PostgREST filter or query string must be strictly validated AND percent-encoded with encodeURIComponent."
+    - path: "script.js"
+      instructions: "Escape all untrusted strings before innerHTML (use escapeHtml/escapeAttr or textContent). Do not change flowType 'implicit' without checking cross-device magic links. Guest COD checkout must work without login."
+    - path: "admin.js"
+      instructions: "Escape every customer/order field with esc() before innerHTML, coerce numeric fields, and preserve CSV formula-injection protection (csvCell) and sessionStorage token storage."
+    - path: "supabase-schema.sql"
+      instructions: "customer_orders must keep ENABLE + FORCE ROW LEVEL SECURITY, zero policies for anon/authenticated, and table/schema privileges revoked from public, anon, and authenticated. Never suggest public SELECT policies."
+    - path: "index.html"
+      instructions: "index.html and JJGB.html must stay byte-identical. Use only the shop's real 7 products, WhatsApp +91 93941 65327, and address Natun Bazar, Sarthebari, Barpeta, Assam 781307. Never invent prices, materials, opening hours, ratings, or customer reviews; optional schema review/aggregateRating warnings are acceptable."
