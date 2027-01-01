@@ -1010,6 +1010,10 @@ function serveFile(req, res, fullPath, options) {
       "Content-Length": stat.size,
       "Cache-Control": opts.noCache ? "no-cache" : "public, max-age=3600"
     });
+    if (mime.startsWith("image/")) {
+      // Public product/share images must load inside external link-preview clients.
+      headers["Cross-Origin-Resource-Policy"] = "cross-origin";
+    }
     if (mime.startsWith("text/html")) {
       headers["Content-Security-Policy"] = CSP;
       if (opts.noIndex) headers["X-Robots-Tag"] = "noindex, nofollow";
