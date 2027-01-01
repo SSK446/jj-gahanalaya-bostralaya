@@ -1,0 +1,52 @@
+rules:
+  - id: jj-dom-html-sink
+    languages: [javascript]
+    severity: WARNING
+    message: "HTML injection sink: confirm value is escaped (esc/escapeHtml) or trusted constant; prefer textContent."
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $VAL
+          - pattern: $EL.outerHTML = $VAL
+          - pattern: $EL.insertAdjacentHTML($POS, $VAL)
+      - pattern-not: $EL.innerHTML = escapeHtml(...)
+      - pattern-not: $EL.innerHTML = esc(...)
+
+  - id: jj-eval-or-function-string
+    languages: [javascript]
+    severity: ERROR
+    message: "Dynamic code execution from string (eval / new Function) is dangerous with untrusted data."
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: jj-document-write
+    languages: [javascript]
+    severity: WARNING
+    message: "document.write can inject scripts into the page."
+    pattern: document.write(...)
+
+  - id: jj-hardcoded-secret-token
+    languages: [javascript, json]
+    severity: ERROR
+    message: "Possible hardcoded secret (JWT, GitHub token, Stripe secret key, or private key). Secrets must come from environment variables."
+    pattern-regex: (eyJhbGciOi[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{15,}|ghp_[A-Za-z0-9]{30,}|sk_live_[A-Za-z0-9]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)
+
+  - id: jj-tls-verification-disabled
+    languages: [javascript]
+    severity: ERROR
+    message: "TLS certificate verification disabled (rejectUnauthorized: false or NODE_TLS_REJECT_UNAUTHORIZED=0)."
+    pattern-regex: (rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED['"]?\s*\]\s*=\s*['"]?0|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0)
+
+  - id: jj-wildcard-cors-header
+    languages: [javascript]
+    severity: WARNING
+    message: "Wildcard CORS header — ensure it is never used on admin or customer-data endpoints."
+    pattern-regex: Access-Control-Allow-Origin['"]?\s*,\s*['"]\*['"]
+
+  - id: jj-weak-hash-algorithm
+    languages: [javascript]
+    severity: WARNING
+    message: "Weak hash algorithm (md5/sha1) — avoid for passwords or security tokens."
+    pattern-either:
+      - pattern: $C.createHash("md5")
+      - pattern: $C.createHash("sha1")

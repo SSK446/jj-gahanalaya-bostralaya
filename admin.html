@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#1E332E" />
+  <title>Owner Dashboard — JJ Gahanalaya and Bostralaya</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23A64B3C'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='30' fill='%23FBF8F1'%3EJJ%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="admin-body">
+  <header class="admin-header">
+    <div class="container admin-header__inner">
+      <div class="admin-header__brand">
+        <span class="brand__name admin-header__name">JJ Gahanalaya</span>
+        <span class="brand__sub admin-header__sub">OWNER DASHBOARD · BOSTRALAYA</span>
+      </div>
+      <div class="admin-header__actions">
+        <a class="admin-link" href="/" target="_blank" rel="noopener noreferrer">View storefront ↗</a>
+        <button class="btn admin-logout" id="adminLogoutBtn" type="button" hidden>Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container admin-main">
+    <!-- Setup / configuration checklist -->
+    <section id="adminSetupCard" class="admin-setup" hidden aria-live="polite"></section>
+
+    <!-- Login view -->
+    <section id="adminLoginView" class="admin-login" hidden>
+      <div class="admin-login__card">
+        <p class="eyebrow">Private Area</p>
+        <h1>Sign in to your orders</h1>
+        <form id="adminLoginForm" class="admin-login__form">
+          <label for="adminPassword">Admin password</label>
+          <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password" required />
+          <p class="admin-error" id="adminLoginError" role="alert" hidden></p>
+          <button class="btn btn--primary btn--full" id="adminLoginBtn" type="submit">Open Owner Dashboard</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Dashboard view -->
+    <section id="adminDashboardView" hidden>
+      <div class="admin-stats" id="adminStats"></div>
+
+      <div class="admin-toolbar">
+        <div class="admin-filters" id="adminFilters" role="group" aria-label="Filter orders by status">
+          <button type="button" class="admin-filter is-active" data-status-filter="all">All</button>
+          <button type="button" class="admin-filter" data-status-filter="placed">Placed</button>
+          <button type="button" class="admin-filter" data-status-filter="confirmed">Confirmed</button>
+          <button type="button" class="admin-filter" data-status-filter="shipped">Shipped</button>
+          <button type="button" class="admin-filter" data-status-filter="delivered">Delivered</button>
+          <button type="button" class="admin-filter" data-status-filter="cancelled">Cancelled</button>
+        </div>
+        <div class="admin-toolbar__right">
+          <input type="search" id="adminSearch" class="admin-search" placeholder="Search order ID, name, phone, city…" aria-label="Search orders" />
+          <label class="admin-auto-refresh">
+            <input type="checkbox" id="adminAutoRefresh" checked />
+            Auto-refresh
+          </label>
+          <button class="btn btn--outline admin-btn-sm" id="adminRefreshBtn" type="button">Refresh</button>
+          <button class="btn btn--outline admin-btn-sm" id="adminExportBtn" type="button">Export CSV</button>
+        </div>
+      </div>
+
+      <p class="admin-meta-line" id="adminStatusLine" role="status" aria-live="polite"></p>
+      <div class="admin-orders" id="adminOrders"></div>
+      <p class="admin-empty" id="adminEmpty" hidden>No orders match this filter yet. New orders saved to your dashboard will appear here automatically.</p>
+    </section>
+  </main>
+
+  <div class="toast" id="adminToast" role="status" aria-live="polite" hidden></div>
+  <script src="admin.js"></script>
+</body>
+</html>
