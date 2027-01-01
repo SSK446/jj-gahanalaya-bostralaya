@@ -167,9 +167,11 @@
     /* Editorial arch artwork using real shop photography */
     .arch-stage { position: relative; max-width: 430px; margin-inline: auto; width: 100%; padding: 22px 18px 34px 0; }
     .arch-ghost {
-      position: absolute; top: -24px; left: -14px; z-index: 0; pointer-events: none; user-select: none;
-      font-family: var(--display); font-size: clamp(96px, 13vw, 156px); font-weight: 600; line-height: 1;
-      color: rgba(194, 168, 119, 0.24); letter-spacing: 0.04em;
+      position: absolute; top: -26px; right: 18px; width: 86%; z-index: 5; pointer-events: none; user-select: none;
+      font-family: var(--display); font-size: clamp(72px, 8.5vw, 102px); font-weight: 700; line-height: 1;
+      text-align: center; color: var(--gamosa-dark); letter-spacing: 0.08em;
+      -webkit-text-stroke: 7px var(--paper); paint-order: stroke fill;
+      text-shadow: 0 8px 20px rgba(26, 23, 22, 0.22);
     }
     .arch-frame {
       position: relative; z-index: 1; margin-left: auto; width: 86%; aspect-ratio: 3 / 4;
@@ -268,7 +270,7 @@
       .cta-row, .sub-actions { justify-content: center; }
       .path-pill, .offline-banner { text-align: left; margin-left: auto; margin-right: auto; }
       .arch-stage { order: -1; max-width: 310px; padding-top: 10px; }
-      .arch-ghost { font-size: 92px; top: -10px; }
+      .arch-ghost { font-size: 76px; top: -20px; -webkit-text-stroke-width: 6px; }
       .picks__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .footer__grid { grid-template-columns: 1fr 1fr; }
       .footer__brand { grid-column: 1 / -1; }
