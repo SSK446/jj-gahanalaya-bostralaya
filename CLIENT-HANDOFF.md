@@ -159,8 +159,9 @@ The website is hosted on Render’s free web service. Free services can sleep af
 
 Reliability measures already added:
 
-- GitHub keep-warm workflow pings `/api/health`.
-- The Node server includes an additional self-warm health ping while the service is running.
+- GitHub keep-warm workflow (`Keep Render site warm` in the repo's **Actions** tab, also runnable manually via **Run workflow**) acts as a backup watchdog and pings `/api/keep-warm`. GitHub's own scheduler can delay runs, and GitHub disables scheduled workflows after 60 days without commits (re-enable them with **Enable workflow** in the Actions tab).
+- The Node server self-pings `/api/keep-warm` every 5 minutes while running (primary keep-warm).
+- `/api/keep-warm` also runs a zero-row `HEAD` database check (cached for 4 minutes) so Supabase's free database does not pause from 7-day inactivity. It never returns customer rows.
 - Security headers, rate limiting, origin checks, and admin token protection are enabled.
 
 Recommended optional improvement:

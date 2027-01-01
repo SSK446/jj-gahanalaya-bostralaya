@@ -657,6 +657,51 @@ function handleHealth(req, res) {
   });
 }
 
+// Lightweight keep-alive for BOTH Render (15-min idle sleep) and Supabase (7-day inactivity pause):
+// - Runs a HEAD query via PostgREST: touches the database while returning ZERO customer rows.
+// - Coalesces concurrent requests and caches results (4 min on success, 10s on failure), so bursts
+//   of pings can never hammer Supabase (at most 1 DB probe per 4 min per instance when healthy).
+// - Kept separate from /api/health so Render's healthCheckPath never fails on a Supabase hiccup.
+const KEEP_WARM_OK_TTL_MS = 4 * 60 * 1000;
+const KEEP_WARM_FAIL_TTL_MS = 10 * 1000;
+const keepWarmDbState = { lastOkAt: 0, lastFailAt: 0, inFlight: null };
+
+function probeDatabaseOnce() {
+  if (!isDbConfigured()) return Promise.resolve(false);
+  return supabaseFetch("/rest/v1/customer_orders?select=order_id", { method: "HEAD" })
+    .then(result => Boolean(result && result.ok))
+    .catch(() => false);
+}
+
+async function handleKeepWarm(req, res) {
+  const now = Date.now();
+  if (keepWarmDbState.lastOkAt && now - keepWarmDbState.lastOkAt < KEEP_WARM_OK_TTL_MS) {
+    sendJson(req, res, 200, { ok: true, db: true, cached: true });
+    return;
+  }
+  if (keepWarmDbState.lastFailAt && now - keepWarmDbState.lastFailAt < KEEP_WARM_FAIL_TTL_MS) {
+    sendJson(req, res, 503, { ok: false, db: false, cached: true });
+    return;
+  }
+  if (!keepWarmDbState.inFlight) {
+    keepWarmDbState.inFlight = probeDatabaseOnce()
+      .then(ok => {
+        if (ok) keepWarmDbState.lastOkAt = Date.now();
+        else keepWarmDbState.lastFailAt = Date.now();
+        return ok;
+      })
+      .catch(() => {
+        keepWarmDbState.lastFailAt = Date.now();
+        return false;
+      })
+      .finally(() => {
+        keepWarmDbState.inFlight = null;
+      });
+  }
+  const ok = await keepWarmDbState.inFlight;
+  sendJson(req, res, ok ? 200 : 503, { ok, db: ok, cached: false });
+}
+
 async function handleCreateOrder(req, res) {
   if (!isSameOrigin(req)) {
     sendJson(req, res, 403, { ok: false, code: "forbidden", error: "Cross-origin order requests are blocked." });
@@ -1388,6 +1433,7 @@ const server = http.createServer((req, res) => {
     }
     if (isRead && pathname === "/api/customer-config") { run(handleCustomerConfig); return; }
     if (isRead && pathname === "/api/health") { run(handleHealth); return; }
+    if (isRead && pathname === "/api/keep-warm") { run(handleKeepWarm); return; }
     if (method === "POST" && pathname === "/api/orders") { run(handleCreateOrder); return; }
     if (method === "POST" && pathname === "/api/orders/cancel") { run(handleCancelOrder); return; }
     if (method === "POST" && pathname === "/api/orders/delete") { run(handleDeleteOrder); return; }
@@ -1422,12 +1468,12 @@ function startRenderSelfWarm() {
   const externalUrl = String(process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
   if (process.env.RENDER !== "true" || !externalUrl) return;
 
-  const healthUrl = externalUrl + "/api/health";
+  const warmUrl = externalUrl + "/api/keep-warm";
   const ping = async () => {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 20000);
-      const response = await fetch(healthUrl + "?selfwarm=" + Date.now(), {
+      const response = await fetch(warmUrl + "?selfwarm=" + Date.now(), {
         signal: controller.signal,
         cache: "no-store"
       });
@@ -1438,10 +1484,10 @@ function startRenderSelfWarm() {
     }
   };
 
-  // Render free services can sleep after idle periods. Once this instance is awake,
-  // a public-URL ping every 8 minutes keeps the route/edge path active.
-  const initialTimer = setTimeout(ping, 60 * 1000);
-  const intervalTimer = setInterval(ping, 8 * 60 * 1000);
+  // Once awake, a public-URL ping to the DB-warming route every 5 minutes keeps both Render
+  // (15-min idle timer) and Supabase (7-day inactivity pause) warm without touching customer rows.
+  const initialTimer = setTimeout(ping, 20 * 1000);
+  const intervalTimer = setInterval(ping, 5 * 60 * 1000);
   if (typeof initialTimer.unref === "function") initialTimer.unref();
   if (typeof intervalTimer.unref === "function") intervalTimer.unref();
 }

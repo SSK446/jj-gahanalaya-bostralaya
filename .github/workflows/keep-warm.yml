@@ -2,9 +2,11 @@ name: Keep Render site warm
 
 on:
   schedule:
-    # Render free web services sleep after 15 minutes without inbound traffic.
-    # A 10-minute health ping keeps the Node service active without touching orders or admin.
-    - cron: "*/10 * * * *"
+    # Watchdog schedule (minutes 2,7,...,57 to avoid top-of-hour congestion).
+    # Note: GitHub Actions schedule is best-effort and can be delayed or skipped under load.
+    # Primary keep-warm is the server self-ping in api.js; this job wakes the site if a run
+    # happens to find it asleep and keeps Supabase touched via /api/keep-warm.
+    - cron: "2-57/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,41 +18,41 @@ concurrency:
 
 jobs:
   ping:
-    name: Ping public health endpoint
+    name: Ping DB-warming health endpoint
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
-      - name: Send keep-warm health check
+      - name: Send keep-warm check (Render + Supabase)
         run: |
           set -u
-          URL="https://jj-gahanalaya-bostralaya.onrender.com/api/health"
+          URL="https://jj-gahanalaya-bostralaya.onrender.com/api/keep-warm"
 
-          # A cold Render instance can return a temporary 503 while its loading page is shown.
-          # Keep probing within this job so the first request wakes it and the next succeeds.
+          # /api/keep-warm returns 200 only when both Node and a zero-row Supabase HEAD check succeed.
+          # A cold Render instance or paused Supabase DB can return non-200 briefly while waking up.
           for attempt in $(seq 1 8); do
-            echo "Health-check attempt ${attempt}/8"
+            echo "Keep-warm attempt ${attempt}/8"
             HTTP_CODE="$(curl -sS \
-              --max-time 120 \
-              --connect-timeout 20 \
-              -o /tmp/jj-health.json \
+              --max-time 60 \
+              --connect-timeout 15 \
+              -o /tmp/jj-keep-warm.json \
               -w '%{http_code}' \
               "${URL}?keepwarm=$(date -u +%Y%m%dT%H%M%SZ)" || true)"
 
             echo "HTTP status: ${HTTP_CODE}"
-            if [ -s /tmp/jj-health.json ]; then
+            if [ -s /tmp/jj-keep-warm.json ]; then
               echo "Response:"
-              cat /tmp/jj-health.json
+              cat /tmp/jj-keep-warm.json
               echo
             fi
 
             if [ "${HTTP_CODE}" = "200" ]; then
-              echo "Render service is warm."
+              echo "Render and Supabase are warm."
               exit 0
             fi
 
             sleep 15
           done
 
-          echo "::error::Render health endpoint did not return HTTP 200 during the keep-warm check."
+          echo "::error::Keep-warm endpoint did not return HTTP 200 during the check (Render or Supabase may need attention)."
           exit 1
