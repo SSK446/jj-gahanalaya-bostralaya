@@ -1076,8 +1076,7 @@ function handleStatic(req, res, rawPathname) {
   }
 
   if (pathname === "/favicon.ico") {
-    res.writeHead(204, baseHeaders());
-    res.end();
+    serveFile(req, res, path.join(IMAGES_DIR, "favicon.ico"), { noCache: true });
     return;
   }
 
