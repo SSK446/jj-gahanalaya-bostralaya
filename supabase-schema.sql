@@ -4,8 +4,17 @@
 --
 -- Security model:
 -- All reads/writes go through our Node server (api.js) using SUPABASE_SERVICE_ROLE_KEY.
--- Browsers NEVER read/write this table directly (all table privileges for anon/authenticated are revoked).
--- The public anon key in the browser is used ONLY for Supabase Auth (email OTP verification).
+-- Browsers NEVER read/write this table directly (all table privileges for anon/authenticated are revoked,
+-- and USAGE on schema public is revoked from PUBLIC so browser roles cannot reach PostgREST public tables at all).
+-- RLS is enabled AND forced with ZERO browser policies: only service_role and postgres (which bypass RLS)
+-- and the Supabase project owner can ever see customer details.
+-- Note: Supabase Security Advisor may show a warning "RLS Enabled No Policy" for customer_orders.
+-- That is INTENTIONAL here — for a server-only table, having no public policy means deny-all for browsers.
+--
+-- The public anon key in the browser is used ONLY for Supabase Auth (email OTP verification at /auth/v1/*).
+--
+-- How to delete a fake/spam test order (run in SQL Editor, replacing with the exact order_id):
+--   delete from public.customer_orders where order_id = 'JJ-YYYYMMDD-XXXXXX';
 
 create table if not exists public.customer_orders (
   order_id text primary key,
@@ -51,11 +60,22 @@ grant usage on schema public to service_role;
 grant select, insert, update, delete on public.customer_orders to service_role;
 
 alter table public.customer_orders enable row level security;
+alter table public.customer_orders force row level security;
 
 drop policy if exists "Customers can read own orders" on public.customer_orders;
 drop policy if exists "Customers can create own orders" on public.customer_orders;
 drop policy if exists "Customers can update own orders" on public.customer_orders;
 drop policy if exists "Customers can delete own cancelled orders" on public.customer_orders;
+
+-- Block PostgREST 'public' schema access for browser roles (anon/authenticated inherit USAGE from PUBLIC).
+-- service_role and postgres have explicit USAGE above / via pg_database_owner; Supabase Auth uses the auth schema.
+revoke usage on schema public from public;
+grant usage on schema public to service_role;
+grant usage on schema public to postgres;
+
+-- Future tables/functions created by postgres in public start with zero browser-role privileges.
+alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, public;
+alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
 
 -- Note: SUPABASE_SERVICE_ROLE_KEY bypasses RLS and is used ONLY inside api.js on the server.
 -- Never put SUPABASE_SERVICE_ROLE_KEY in index.html, script.js, or any browser file.
