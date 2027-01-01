@@ -450,6 +450,7 @@ function verifyAdminToken(token) {
   const issuedMs = Number(parts[0]);
   const expMs = Number(parts[1]);
   if (!Number.isFinite(issuedMs) || !Number.isFinite(expMs) || expMs < Date.now()) return false;
+  if (issuedMs > Date.now() + 60_000 || expMs - issuedMs > ADMIN_TOKEN_TTL_MS) return false;
   if (issuedMs < adminSessionRevokedBeforeMs) return false;
   const expected = Buffer.from(signAdminToken(expMs, issuedMs));
   const actual = Buffer.from(parts[2]);
@@ -855,10 +856,15 @@ async function handleMyOrders(req, res) {
     return;
   }
   const filters = [];
-  filters.push("user_id.eq." + encodeURIComponent(authUser.id));
+  filters.push("user_id.eq." + encodeURIComponent(String(authUser.id)));
   if (authUser.email && authUser.email_confirmed_at) {
-    const cleanEmail = String(authUser.email).toLowerCase().replace(/[^a-z0-9._%+-@]/g, "");
-    if (cleanEmail) filters.push("customer_email.eq." + cleanEmail);
+    // Strict mailbox whitelist AND percent-encode the filter value so characters such as
+    // %2c (comma), %28/%29 (parentheses) can never break out into extra PostgREST or=(...)
+    // branches and expose other customers' orders.
+    const cleanEmail = String(authUser.email).trim().toLowerCase();
+    if (cleanEmail.length <= 254 && /^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(cleanEmail)) {
+      filters.push("customer_email.eq." + encodeURIComponent(cleanEmail));
+    }
   }
   const query = "/rest/v1/customer_orders?or=(" + filters.join(",") + ")&order=created_at.desc&limit=50";
   const result = await supabaseFetch(query);
@@ -1406,6 +1412,11 @@ const server = http.createServer((req, res) => {
 
   sendPageError(req, res, 405, { Allow: "GET, HEAD" });
 });
+
+// Bound slow or stalled request sockets (DoS hardening; normal JSON bodies are <=32KB and finish in seconds).
+server.requestTimeout = 45 * 1000;
+server.headersTimeout = 20 * 1000;
+server.keepAliveTimeout = 10 * 1000;
 
 function startRenderSelfWarm() {
   const externalUrl = String(process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
