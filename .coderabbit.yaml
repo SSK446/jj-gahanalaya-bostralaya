@@ -28,5 +28,5 @@ reviews:
       instructions: "Escape every customer/order field with esc() before innerHTML, coerce numeric fields, and preserve CSV formula-injection protection (csvCell) and sessionStorage token storage."
     - path: "supabase-schema.sql"
       instructions: "customer_orders must keep ENABLE + FORCE ROW LEVEL SECURITY, zero policies for anon/authenticated, and table/schema privileges revoked from public, anon, and authenticated. Never suggest public SELECT policies."
-    - path: "index.html"
+    - path: "{index.html,JJGB.html}"
       instructions: "index.html and JJGB.html must stay byte-identical. Use only the shop's real 7 products, WhatsApp +91 93941 65327, and address Natun Bazar, Sarthebari, Barpeta, Assam 781307. Never invent prices, materials, opening hours, ratings, or customer reviews; optional schema review/aggregateRating warnings are acceptable."
