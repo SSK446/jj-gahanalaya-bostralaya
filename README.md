@@ -133,6 +133,16 @@ If `SUPABASE_SERVICE_ROLE_KEY` isn't set yet, the site still works completely: c
 
 ---
 
+## Custom error pages
+- `404.html` — branded page for broken/missing page URLs (HTTP 404).
+- `error.html` — shared template for `400`, `403`, `405`, `429`, `500`, `502`, `503`, `504` and other non-404 page errors. `api.js` (`sendErrorPage`) fills in the status code, heading, message, and prefilled WhatsApp help link from hardcoded `ERROR_PAGE_CONTENT` strings (never raw URL/user input, so no reflected XSS).
+- `error-page.js` — external progressive enhancement (Try Again reload, Go Back when history exists, requested-path display via `textContent`, offline banner). Works under CSP `script-src 'self'`; all buttons are also plain `<a>` links so they work even without JS.
+- Behavior: page navigations get branded HTML with the true HTTP status, `Cache-Control: no-store`, `X-Robots-Tag: noindex, follow`, and `<meta name="robots" content="noindex, follow">`. Missing files with asset extensions (`.jpg`, `.css`, `.js`, etc.) still return small plain-text errors. **`/api/*` errors always stay JSON** so checkout and `/admin` never break.
+- Do not add `404.html` or `error.html` to `publicRootFiles` or `sitemap.xml` (hitting `/404.html` directly returns a real 404, not a soft-404 200). If you edit `404.html` or `error.html` copy, restart the Node server — templates are cached in memory.
+- Browsers show their own native page when the device has no internet connection (`ERR_INTERNET_DISCONNECTED`); custom pages cannot override that, but the error pages show an offline hint banner whenever the browser regains contact with the server while reporting `navigator.onLine === false`.
+
+---
+
 ## Notes & credits
 - The 7 product photos (`mising-mekhela.jpg`, `toss-muga-mekhela.jpg`, `toss-collection.jpg`, `ac-cotton-mekhela.jpg`, `lokaparo-set.jpg`, `muthi-kharu.jpg`, `junbiri-set.jpg`) are the customer-supplied photographs stored locally in `images/`.
 - Decorative hero/story/lookbook photographs are from Wikimedia Commons (see credits below) and stored locally. Retain attribution and share-alike terms if kept public.

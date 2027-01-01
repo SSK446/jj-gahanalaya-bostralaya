@@ -996,11 +996,231 @@ const MIME_TYPES = {
   ".ico": "image/x-icon"
 };
 
+/* ---------------- Custom boutique error pages (404 / 500 / etc.) ---------------- */
+const ERROR_PAGE_CONTENT = {
+  400: {
+    titleTag: "Bad Request",
+    eyebrow: "Error 400 · Invalid Link",
+    heading: "That link <em>didn’t look right.</em>",
+    message: "The web address may contain incomplete or extra characters. Returning to our homepage is the quickest way back to our collection.",
+    titleText: "That link didn’t look right.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, I opened a link on your website that did not work. Please help me find what I need."
+  },
+  403: {
+    titleTag: "Access Restricted",
+    eyebrow: "Error 403 · Restricted Access",
+    heading: "This page is <em>private or restricted.</em>",
+    message: "This area isn’t open for public browsing. You can return to our storefront to explore the collection or check your orders.",
+    titleText: "This page is restricted",
+    waText: "Hello JJ Gahanalaya & Bostralaya, I need help with something on your website."
+  },
+  404: {
+    titleTag: "Page Not Found",
+    eyebrow: "Error 404 · Page Not Found",
+    heading: "A loose thread — <br /><em>we couldn’t find this page.</em>",
+    message: "The link may be old, mistyped, or moved. Your shopping bag and orders on this device are safe — let’s take you straight back to our handloom collection.",
+    titleText: "We couldn’t find this page.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, I am browsing your website and need some help."
+  },
+  405: {
+    titleTag: "Method Not Allowed",
+    eyebrow: "Error 405 · Action Not Allowed",
+    heading: "That action isn’t <em>available here.</em>",
+    message: "This address only accepts normal page visits and links. Head back to our storefront to continue browsing or placing an order.",
+    titleText: "That action isn’t available here.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, I need help placing an order on your website."
+  },
+  429: {
+    titleTag: "Too Many Requests",
+    eyebrow: "Error 429 · Too Many Requests",
+    heading: "You’re moving a little <em>too fast for us.</em>",
+    message: "Too many requests came from your connection in a short time. Please wait a minute, then tap Try Again to reload the page.",
+    titleText: "Too many requests — please try again shortly.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, I would like to place an order on WhatsApp please."
+  },
+  500: {
+    titleTag: "Something Went Wrong",
+    eyebrow: "Error 500 · Server Error",
+    heading: "Something went wrong <br /><em>on our side.</em>",
+    message: "An unexpected error interrupted this page. Your shopping bag saved on this device is safe — please try again in a moment, or message us on WhatsApp and we’ll help you directly.",
+    titleText: "Something went wrong on our side.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, your website showed an error. I would like to place an order or get help."
+  },
+  502: {
+    titleTag: "Server Connection Issue",
+    eyebrow: "Error 502 · Connection Issue",
+    heading: "We’re having trouble <br /><em>reaching our server.</em>",
+    message: "One of our server connections didn’t respond properly just now. This is usually brief — please tap Try Again in a moment.",
+    titleText: "We’re having trouble reaching our server.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, your website is having trouble loading. Please help me with an order."
+  },
+  503: {
+    titleTag: "Temporarily Unavailable",
+    eyebrow: "Error 503 · Temporarily Unavailable",
+    heading: "We’re taking a short pause — <br /><em>back in a moment.</em>",
+    message: "Our website server is busy or restarting briefly. This usually clears within a minute — please tap Try Again shortly.",
+    titleText: "We’re briefly unavailable.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, your website is briefly unavailable. I would like to place an order on WhatsApp."
+  },
+  504: {
+    titleTag: "Request Timed Out",
+    eyebrow: "Error 504 · Gateway Timeout",
+    heading: "Our server is <em>taking its time.</em>",
+    message: "The server took longer than expected to respond. Please check that you’re online and tap Try Again to load the page again.",
+    titleText: "The server took too long to respond.",
+    waText: "Hello JJ Gahanalaya & Bostralaya, your website is running slowly. Please help me with an order on WhatsApp."
+  }
+};
+
+const errorTemplateCache = Object.create(null);
+
+function loadErrorTemplate(fileName) {
+  if (Object.prototype.hasOwnProperty.call(errorTemplateCache, fileName)) {
+    return errorTemplateCache[fileName];
+  }
+  let content = null;
+  try {
+    content = fs.readFileSync(path.join(BASE_DIR, fileName), "utf8");
+  } catch (error) {
+    console.error("Could not read error template " + fileName + ":", error.message);
+  }
+  errorTemplateCache[fileName] = content;
+  return content;
+}
+
+function escapeHtmlPage(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getRequestPathname(req) {
+  try {
+    return new URL(req.url || "/", "http://localhost").pathname;
+  } catch {
+    return String(req.url || "/").split("?")[0];
+  }
+}
+
+// Only show full HTML error pages for page navigations (browsers, Googlebot, curl on extensionless paths).
+// Keep missing images/scripts and non-HTML API-style requests small and plain-text.
+function wantsHtmlErrorPage(req, pathname) {
+  const p = String(pathname || getRequestPathname(req));
+  if (p.startsWith("/api/") || p.startsWith("/images/")) return false;
+  let decoded = p;
+  try { decoded = decodeURIComponent(p); } catch { /* malformed URI: keep raw for extension check */ }
+  const ext = path.extname(decoded.split("?")[0]).toLowerCase();
+  const plainExtensions = new Set([
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".ico", ".avif", ".bmp",
+    ".css", ".js", ".mjs", ".cjs", ".map", ".json", ".xml", ".txt", ".pdf", ".zip",
+    ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".webm", ".mp3", ".wav", ".webmanifest"
+  ]);
+  if (plainExtensions.has(ext)) return false;
+
+  const accept = String((req.headers && req.headers.accept) || "");
+  if (accept && !accept.includes("text/html") && !accept.includes("*/*")) return false;
+  return true;
+}
+
+function sendErrorPage(req, res, status, extraHeaders) {
+  if (res.headersSent || res.writableEnded) { res.end(); return; }
+  const code = Number.isInteger(status) && status >= 400 && status < 600 ? status : 500;
+
+  try {
+    const is404 = code === 404;
+    let template = loadErrorTemplate(is404 ? "404.html" : "error.html");
+    let info = ERROR_PAGE_CONTENT[code] || (code >= 500 ? ERROR_PAGE_CONTENT[500] : null);
+
+    if (!info) {
+      // Generic 4xx fallback for uncommon statuses (e.g. 418, 451) — never uses request-supplied text.
+      info = {
+        titleTag: "Request Could Not Be Processed",
+        eyebrow: "Error " + code + " · Request Notice",
+        heading: "We couldn’t complete <em>that request.</em>",
+        message: "Something about that page request could not be completed. Please head back to our homepage to continue browsing our boutique.",
+        titleText: "We couldn’t complete that request.",
+        waText: "Hello JJ Gahanalaya & Bostralaya, I need help browsing your website."
+      };
+    }
+
+    // If 404.html is somehow unreadable, fall back to error.html with 404 copy.
+    if (!template && is404) {
+      template = loadErrorTemplate("error.html");
+      info = Object.assign({}, ERROR_PAGE_CONTENT[404], {
+        heading: ERROR_PAGE_CONTENT[404].titleText,
+        titleTag: ERROR_PAGE_CONTENT[404].titleTag
+      });
+    }
+
+    let body;
+    if (template) {
+      const waUrl = "https://wa.me/919394165327?text=" + encodeURIComponent(info.waText);
+      const tokens = {
+        "{{PAGE_TITLE}}": escapeHtmlPage(info.titleTag + " (" + code + ") — JJ Gahanalaya and Bostralaya"),
+        "{{STATUS_CODE}}": escapeHtmlPage(code),
+        "{{STATUS_EYEBROW}}": escapeHtmlPage(info.eyebrow),
+        "{{STATUS_HEADING}}": info.heading, // trusted hardcoded HTML from ERROR_PAGE_CONTENT above only
+        "{{STATUS_MESSAGE}}": escapeHtmlPage(info.message),
+        "{{WA_URL}}": escapeHtmlPage(waUrl)
+      };
+      body = template.replace(/\{\{[A-Z_]+\}\}/g, (match) => (
+        Object.prototype.hasOwnProperty.call(tokens, match) ? tokens[match] : ""
+      ));
+    } else {
+      // Ultimate last-resort fallback if HTML template files are missing on disk.
+      body = '<!DOCTYPE html><html lang="en-IN"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />' +
+        '<meta name="robots" content="noindex, follow" /><title>' + escapeHtmlPage(code + " — JJ Gahanalaya and Bostralaya") + '</title></head>' +
+        '<body style="margin:0;padding:64px 24px;background:#FAF7F2;color:#1A1716;font-family:Georgia,serif;text-align:center;">' +
+        '<p style="font-family:Arial,sans-serif;font-size:11px;letter-spacing:.2em;color:#7A5A20;">JJ GAHANALAYA AND BOSTRALAYA</p>' +
+        '<h1 style="font-weight:600;">' + escapeHtmlPage(info.titleText) + '</h1>' +
+        '<p style="font-family:Arial,sans-serif;color:#4A433C;">Error ' + code + ' · <a style="color:#1A1716;" href="/">Back to Home</a> · ' +
+        '<a style="color:#1E7B53;" href="https://wa.me/919394165327">WhatsApp Us</a></p></body></html>';
+    }
+
+    const headers = baseHeaders(Object.assign({
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Length": Buffer.byteLength(body),
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex, follow"
+    }, extraHeaders || {}));
+    res.writeHead(code, headers);
+    if (req.method === "HEAD") res.end();
+    else res.end(body);
+  } catch (error) {
+    console.error("Error page rendering failed:", error && error.message ? error.message : error);
+    try {
+      if (!res.headersSent) sendText(req, res, code, "Something went wrong. Please visit https://jj-gahanalaya-bostralaya.onrender.com/");
+      else res.end();
+    } catch { /* socket already closed */ }
+  }
+}
+
+function sendPageError(req, res, status, extraHeaders) {
+  if (res.headersSent || res.writableEnded) { res.end(); return; }
+  const code = Number.isInteger(status) && status >= 400 && status < 600 ? status : 500;
+  if (wantsHtmlErrorPage(req, getRequestPathname(req))) {
+    sendErrorPage(req, res, code, extraHeaders);
+    return;
+  }
+  const plainMap = {
+    400: "Bad request",
+    403: "Forbidden",
+    404: "Not found",
+    405: "Method not allowed",
+    429: "Too many requests"
+  };
+  const text = plainMap[code] || (code >= 500 ? "Something went wrong on our side. Please try again." : "Request could not be processed");
+  sendText(req, res, code, text, "text/plain; charset=utf-8", extraHeaders);
+}
+
 function serveFile(req, res, fullPath, options) {
   const opts = options || {};
   fs.stat(fullPath, (err, stat) => {
     if (err || !stat.isFile()) {
-      sendText(req, res, 404, "Not found");
+      sendPageError(req, res, 404);
       return;
     }
     const ext = path.extname(fullPath).toLowerCase();
@@ -1024,7 +1244,10 @@ function serveFile(req, res, fullPath, options) {
       return;
     }
     const stream = fs.createReadStream(fullPath);
-    stream.on("error", () => { if (!res.headersSent) res.writeHead(500); res.end(); });
+    stream.on("error", () => {
+      if (!res.headersSent) sendPageError(req, res, 500);
+      else res.destroy();
+    });
     stream.pipe(res);
   });
 }
@@ -1040,12 +1263,12 @@ function handleStatic(req, res, rawPathname) {
   try {
     decoded = decodeURIComponent(rawPathname);
   } catch {
-    sendText(req, res, 400, "Bad request: malformed URL encoding");
+    sendPageError(req, res, 400);
     return;
   }
 
   if (decoded.includes("\0") || decoded.includes("\\") || decoded.split("/").includes("..")) {
-    sendText(req, res, 400, "Bad request");
+    sendPageError(req, res, 400);
     return;
   }
 
@@ -1088,7 +1311,8 @@ function handleStatic(req, res, rawPathname) {
     "/styles.css": "styles.css",
     "/script.js": "script.js",
     "/admin.js": "admin.js",
-    "/supabase.min.js": "supabase.min.js"
+    "/supabase.min.js": "supabase.min.js",
+    "/error-page.js": "error-page.js"
   };
   if (publicRootFiles[pathname]) {
     serveFile(req, res, path.join(BASE_DIR, publicRootFiles[pathname]), { noCache: true });
@@ -1098,19 +1322,19 @@ function handleStatic(req, res, rawPathname) {
   if (pathname.startsWith("/images/")) {
     const fileName = pathname.slice("/images/".length);
     if (!isSafeImageName(fileName)) {
-      sendText(req, res, 404, "Not found");
+      sendPageError(req, res, 404);
       return;
     }
     const fullPath = path.resolve(IMAGES_DIR, fileName);
     if (!fullPath.startsWith(IMAGES_DIR + path.sep)) {
-      sendText(req, res, 403, "Forbidden");
+      sendPageError(req, res, 403);
       return;
     }
     serveFile(req, res, fullPath);
     return;
   }
 
-  sendText(req, res, 404, "Not found");
+  sendPageError(req, res, 404);
 }
 
 /* ---------------- Request router ---------------- */
@@ -1135,7 +1359,11 @@ const server = http.createServer((req, res) => {
       ? "Something went wrong on our side. Please try again."
       : (error.publicMessage || "Invalid request.");
     if (!res.headersSent && !res.writableEnded) {
-      sendJson(req, res, status, { ok: false, error: message });
+      if (pathname.startsWith("/api/")) {
+        sendJson(req, res, status, { ok: false, error: message });
+      } else {
+        sendPageError(req, res, status);
+      }
     }
   };
 
@@ -1168,11 +1396,15 @@ const server = http.createServer((req, res) => {
   }
 
   if (isRead) {
-    handleStatic(req, res, pathname);
+    try {
+      handleStatic(req, res, pathname);
+    } catch (error) {
+      handleError(error);
+    }
     return;
   }
 
-  sendText(req, res, 405, "Method not allowed", "text/plain; charset=utf-8", { Allow: "GET, HEAD" });
+  sendPageError(req, res, 405, { Allow: "GET, HEAD" });
 });
 
 function startRenderSelfWarm() {
