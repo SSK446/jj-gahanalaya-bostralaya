@@ -56,6 +56,10 @@ function getSupabaseServiceKey() {
 function getAdminPassword() {
   return String(process.env.ADMIN_PASSWORD || "");
 }
+function hasAdminCredential() {
+  // Plaintext ADMIN_PASSWORD or scrypt ADMIN_PASSWORD_HASH are both valid owner credentials.
+  return Boolean(getAdminPassword() || getAdminPasswordHash());
+}
 function isDbConfigured() {
   return Boolean(getSupabaseUrl() && getSupabaseServiceKey());
 }
@@ -206,28 +210,86 @@ function isTrustedProxyIp(ip) {
   return false;
 }
 
+// Cloudflare's published IP ranges (https://www.cloudflare.com/ips/), embedded so we can
+// prove a request actually traversed Cloudflare before trusting CF-Connecting-IP.
+// Last synchronized: 2027-01-02.
+const CLOUDFLARE_IP_RANGES_V4 = [
+  "173.245.48.0/20",
+  "103.21.244.0/22",
+  "103.22.200.0/22",
+  "103.31.4.0/22",
+  "141.101.64.0/18",
+  "108.162.192.0/18",
+  "190.93.240.0/20",
+  "188.114.96.0/20",
+  "197.234.240.0/22",
+  "198.41.128.0/17",
+  "162.158.0.0/15",
+  "104.16.0.0/13",
+  "104.24.0.0/14",
+  "172.64.0.0/13",
+  "131.0.72.0/22"
+];
+const CLOUDFLARE_IP_RANGES_V6 = [
+  "2400:cb00::/32",
+  "2606:4700::/32",
+  "2803:f800::/32",
+  "2405:b500::/32",
+  "2405:8100::/32",
+  "2a06:98c0::/29",
+  "2c0f:f248::/32"
+];
+const cloudflareBlockList = new net.BlockList();
+for (const cidr of CLOUDFLARE_IP_RANGES_V4) {
+  const [address, prefix] = cidr.split("/");
+  cloudflareBlockList.addSubnet(address, Number(prefix), "ipv4");
+}
+for (const cidr of CLOUDFLARE_IP_RANGES_V6) {
+  const [address, prefix] = cidr.split("/");
+  cloudflareBlockList.addSubnet(address, Number(prefix), "ipv6");
+}
+
+function isCloudflareIp(ip) {
+  if (!ip) return false;
+  const family = net.isIP(ip);
+  if (family !== 4 && family !== 6) return false;
+  return cloudflareBlockList.check(ip, family === 4 ? "ipv4" : "ipv6");
+}
+
 function getClientIp(req) {
   const socketIp = normalizeIp(req.socket && req.socket.remoteAddress);
 
-  // Forwarded headers are trustworthy only when the direct TCP peer is our reverse proxy.
-  // A direct internet client can send arbitrary X-Forwarded-For/CF headers, so ignore them there.
-  if (isTrustedProxyIp(socketIp)) {
-    // Cloudflare overwrites cf-connecting-ip with the real client TCP peer IP.
+  // Forwarded headers are only considered when the direct TCP peer is one of our reverse
+  // proxies. A direct internet client can send arbitrary X-Forwarded-For / CF headers.
+  if (!isTrustedProxyIp(socketIp)) return socketIp || "unknown";
+
+  const chain = String(req.headers["x-forwarded-for"] || "")
+    .split(",")
+    .map((part) => normalizeIp(part))
+    .filter(Boolean);
+
+  // Render's proxy appends the address it accepted the connection from, so the rightmost
+  // XFF entries are infrastructure-controlled. Walk from the right past internal proxy hops.
+  let i = chain.length - 1;
+  while (i >= 0 && isTrustedProxyIp(chain[i])) i -= 1;
+
+  if (i >= 0 && isCloudflareIp(chain[i])) {
+    // The first public hop outside the internal chain is a Cloudflare edge, which proves the
+    // request traversed Cloudflare. Only here is CF-Connecting-IP (written by Cloudflare) trusted.
     const cfIp = normalizeIp(req.headers["cf-connecting-ip"]);
     if (cfIp) return cfIp;
-
-    // Fallback for other proxies: use the rightmost XFF entry added by the immediate trusted proxy,
-    // rather than attacker-controlled leftmost entries.
-    const forwarded = String(req.headers["x-forwarded-for"] || "");
-    if (forwarded) {
-      const parts = forwarded.split(",");
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const candidate = normalizeIp(parts[i]);
-        if (candidate) return candidate;
-      }
-    }
+    // Defensive fallback if the CF header is absent: take the visitor hop left of the CF edge.
+    let j = i - 1;
+    while (j >= 0 && (isTrustedProxyIp(chain[j]) || isCloudflareIp(chain[j]))) j -= 1;
+    if (j >= 0) return chain[j];
+  } else if (i >= 0) {
+    // Direct client to the origin: chain[i] was recorded by the trusted proxy. Attacker-chosen
+    // entries further left, and any CF-Connecting-IP header, are deliberately ignored so rotating
+    // spoofed headers cannot rotate the rate-limit bucket.
+    return chain[i];
   }
 
+  // No usable XFF chain: fail closed onto the shared proxy/socket bucket rather than any header.
   return socketIp || "unknown";
 }
 
@@ -430,12 +492,28 @@ const ADMIN_TOKEN_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 // Logout revokes the current session immediately (invalidates old tokens in this running server).
 let adminSessionRevokedBeforeMs = 0;
 
-function adminSecret() {
-  return getAdminPassword() + "|" + getSupabaseServiceKey() + "|jj-owner-dashboard";
+// Tokens are HMAC-signed with a dedicated key:
+// - ADMIN_SESSION_SECRET (16+ chars) always wins when provided; set it explicitly for
+//   hash-only deployments so owner sessions survive Render restarts/redeploys.
+// - With plaintext ADMIN_PASSWORD and no explicit secret, keep the original derivation
+//   (password + service key) so sessions issued before this change stay valid.
+// - Hash-only mode without ADMIN_SESSION_SECRET uses a fresh random key per process, so a
+//   restart safely requires a fresh owner sign-in instead of signing with the password hash.
+let ephemeralAdminSessionSecret = "";
+function getAdminSessionSecret() {
+  const explicit = String(process.env.ADMIN_SESSION_SECRET || "").trim();
+  if (explicit.length >= 16) return explicit;
+  if (getAdminPassword()) {
+    return getAdminPassword() + "|" + getSupabaseServiceKey() + "|jj-owner-dashboard";
+  }
+  if (!ephemeralAdminSessionSecret) {
+    ephemeralAdminSessionSecret = crypto.randomBytes(32).toString("base64url");
+  }
+  return ephemeralAdminSessionSecret;
 }
 
 function signAdminToken(expMs, issuedMs) {
-  return crypto.createHmac("sha256", adminSecret()).update("admin:" + issuedMs + ":" + expMs).digest("base64url");
+  return crypto.createHmac("sha256", getAdminSessionSecret()).update("admin:" + issuedMs + ":" + expMs).digest("base64url");
 }
 
 function createAdminToken() {
@@ -460,7 +538,7 @@ function verifyAdminToken(token) {
 function isAdminRequest(req) {
   const auth = String(req.headers.authorization || "");
   const match = auth.match(/^Bearer\s+(.+)$/i);
-  return Boolean(match && getAdminPassword() && verifyAdminToken(match[1].trim()));
+  return Boolean(match && hasAdminCredential() && verifyAdminToken(match[1].trim()));
 }
 
 function safeEqualStrings(a, b) {
@@ -653,7 +731,7 @@ function handleHealth(req, res) {
     ok: true,
     dbConfigured: isDbConfigured(),
     customerAuthConfigured: Boolean(getSupabaseUrl() && getSupabaseAnonKey()),
-    adminConfigured: Boolean(getAdminPassword())
+    adminConfigured: hasAdminCredential()
   });
 }
 
@@ -864,6 +942,18 @@ async function handleCancelOrder(req, res) {
     return;
   }
 
+  // The status filter (placed/confirmed) can match zero rows when the order changed
+  // between lookup and PATCH — e.g. the owner marked it shipped concurrently. PostgREST
+  // then returns an empty array; without this check we would falsely report cancellation.
+  if (!Array.isArray(updated.data) || !updated.data[0]) {
+    sendJson(req, res, 409, {
+      ok: false,
+      code: "not_cancellable",
+      error: "This order's status just changed (it may already be confirmed or shipped). Please refresh your orders, or message us on WhatsApp for help."
+    });
+    return;
+  }
+
   sendJson(req, res, 200, { ok: true, cancelledInStore: true, savedToStore: true });
 }
 
@@ -931,8 +1021,8 @@ async function handleAdminLogin(req, res) {
     sendJson(req, res, 429, { ok: false, error: "Too many sign-in attempts. Please wait 15 minutes and try again." }, { "Retry-After": "900" });
     return;
   }
-  if (!getAdminPassword()) {
-    sendJson(req, res, 503, { ok: false, error: "Admin password is not set yet. Add ADMIN_PASSWORD in your Render environment variables, then redeploy." });
+  if (!hasAdminCredential()) {
+    sendJson(req, res, 503, { ok: false, error: "Owner sign-in is not configured yet. Add ADMIN_PASSWORD or ADMIN_PASSWORD_HASH in the Render environment variables, then redeploy." });
     return;
   }
   const body = await readJsonBody(req, 4096);
@@ -1504,10 +1594,12 @@ if (require.main === module) {
   server.listen(PORT, "0.0.0.0", () => {
     console.log("JJ Gahanalaya and Bostralaya server listening on port " + PORT);
     console.log("Storefront: http://localhost:" + PORT + "  |  Owner dashboard: http://localhost:" + PORT + "/admin");
-    if (!getAdminPassword()) {
-      console.log("Note: ADMIN_PASSWORD not set — owner dashboard login is disabled until added.");
-    } else if (getAdminPassword().length < 12) {
+    if (!hasAdminCredential()) {
+      console.log("Note: ADMIN_PASSWORD (or ADMIN_PASSWORD_HASH) not set — owner dashboard login is disabled until added.");
+    } else if (!getAdminPasswordHash() && getAdminPassword().length < 12) {
       console.log("Security note: ADMIN_PASSWORD is shorter than 12 characters. Use a long random password in Render Environment settings.");
+    } else if (getAdminPasswordHash() && !getAdminPassword()) {
+      console.log("Owner dashboard: hash-only credential mode (ADMIN_PASSWORD_HASH). Set ADMIN_SESSION_SECRET to keep sessions valid across restarts; otherwise every restart requires sign-in again.");
     }
     if (!isDbConfigured()) console.log("Note: Supabase service key not set — orders are confirmed via WhatsApp + browser history only.");
     startRenderSelfWarm();

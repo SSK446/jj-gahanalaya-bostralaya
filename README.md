@@ -82,7 +82,9 @@ Copy `.env.example` to `.env` for local testing (`.env` is git-ignored and block
 
 | Variable | Required? | What it does |
 | --- | --- | --- |
-| `ADMIN_PASSWORD` | Recommended | Password for `/admin` owner dashboard. Keep it private and strong. |
+| `ADMIN_PASSWORD` | Recommended (or use hash) | Password for `/admin` owner dashboard. Keep it private and strong. Alternatively set only `ADMIN_PASSWORD_HASH` (scrypt) for hash-only login. |
+| `ADMIN_PASSWORD_HASH` | Optional | scrypt hash from `node scripts/hash-admin-password.cjs`. Can be used alone (without `ADMIN_PASSWORD`); login, session checks and health all accept it. |
+| `ADMIN_SESSION_SECRET` | Optional | 16+ char random key for signing admin session tokens. Recommended for hash-only deployments so sessions survive restarts. |
 | `SUPABASE_URL` | For dashboard DB & email sign-in | Your Supabase project URL, e.g. `https://abcdefgh.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | For dashboard DB | **Secret server-only key** (`service_role`). Lets `api.js` read/write orders. Never put in HTML/JS or share publicly. |
 | `SUPABASE_ANON_KEY` | Optional (only for cross-device email sign-in) | Public `anon` / publishable key. Used by the browser **only** to verify email OTPs with Supabase Auth — never to read the orders table directly. |

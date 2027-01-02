@@ -1375,13 +1375,18 @@
   async function loadCustomerOrders() {
     if (!authSession || !authSession.access_token) return false;
     if (!(location.protocol === "http:" || location.protocol === "https:")) return false;
+    // Capture the session that started this request. If the customer signs out or switches
+    // account while the request is in flight, its late response must never repaint orders.
+    const requestSession = authSession;
     try {
       const response = await fetchWithTimeout("/api/my-orders", {
         method: "POST",
-        headers: { Authorization: "Bearer " + authSession.access_token }
+        headers: { Authorization: "Bearer " + requestSession.access_token }
       }, 10000);
       if (!response.ok) throw new Error("Could not load verified orders.");
       const data = await response.json();
+      // Drop responses for a session that has since been replaced or cleared.
+      if (authSession !== requestSession) return false;
       lastOrdersRefreshAt = Date.now();
       customerOrders = (data.orders || []).map(orderFromServerShape);
       renderOrders();

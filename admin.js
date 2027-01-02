@@ -386,6 +386,7 @@
     if (!STATUSES.includes(newStatus)) return;
     const previous = orders.find((o) => o.order_id === orderId);
     const previousStatus = previous ? previous.status : null;
+    const previousCancelledAt = previous ? previous.cancelled_at : null;
     if (previous && previous.status === newStatus) return;
 
     // Optimistic UI update
@@ -425,6 +426,7 @@
     } catch (err) {
       if (previous && previousStatus) {
         previous.status = previousStatus;
+        previous.cancelled_at = previousCancelledAt;
         renderOrders();
         renderStats();
       }
