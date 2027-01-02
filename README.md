@@ -125,8 +125,8 @@ If `SUPABASE_SERVICE_ROLE_KEY` isn't set yet, the site still works completely: c
    ```
 2. In Render:
    - **If you created the service with a Blueprint earlier:** Render automatically syncs `render.yaml` changes, or go to your Blueprint → **Sync** / trigger a **Manual Deploy → Deploy latest commit**.
-   - **If you created a regular Web Service manually:** just click **Manual Deploy → Deploy latest commit**, then in **Environment** add `ADMIN_PASSWORD`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
-3. Find your admin password in Render → your service → **Environment → `ADMIN_PASSWORD`** (with the updated `render.yaml` Blueprint, Render generates a random one automatically and shows it there).
+   - **If you created a regular Web Service manually:** deploy the latest commit, then in **Environment** add either `ADMIN_PASSWORD` (simple sign-in) or `ADMIN_PASSWORD_HASH` (scrypt hash), plus `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+3. Sign in at `/admin` with `ADMIN_PASSWORD`, or — for a hash-only setup — with the plaintext password used to generate `ADMIN_PASSWORD_HASH` (keep it in a password manager). With the updated `render.yaml` Blueprint, Render generates a random `ADMIN_PASSWORD` automatically and shows it under **Environment → ADMIN_PASSWORD**.
 4. Your live URLs:
    - Storefront: `https://jj-gahanalaya-bostralaya.onrender.com/`
    - Owner Dashboard: `https://jj-gahanalaya-bostralaya.onrender.com/admin` (bookmark this on your phone!)

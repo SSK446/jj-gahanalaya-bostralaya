@@ -43,6 +43,8 @@
   try { token = sessionStorage.getItem(TOKEN_KEY) || ""; } catch { token = ""; }
 
   let orders = [];
+  // Order IDs with a status update currently saving — prevents overlapping optimistic updates.
+  const updatingOrderIds = new Set();
   let activeFilter = "all";
   let searchQuery = "";
   let loading = false;
@@ -388,6 +390,12 @@
     const previousStatus = previous ? previous.status : null;
     const previousCancelledAt = previous ? previous.cancelled_at : null;
     if (previous && previous.status === newStatus) return;
+    if (updatingOrderIds.has(orderId)) {
+      showToast("Please wait — the previous update for this order is still saving.");
+      renderOrders();
+      return;
+    }
+    updatingOrderIds.add(orderId);
 
     // Optimistic UI update
     if (previous) {
@@ -431,6 +439,8 @@
         renderStats();
       }
       showToast(err.message || "Could not update status — change reverted.");
+    } finally {
+      updatingOrderIds.delete(orderId);
     }
   }
 
