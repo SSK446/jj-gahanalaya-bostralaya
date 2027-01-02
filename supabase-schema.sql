@@ -67,9 +67,11 @@ drop policy if exists "Customers can create own orders" on public.customer_order
 drop policy if exists "Customers can update own orders" on public.customer_orders;
 drop policy if exists "Customers can delete own cancelled orders" on public.customer_orders;
 
--- Block PostgREST 'public' schema access for browser roles (anon/authenticated inherit USAGE from PUBLIC).
--- service_role and postgres have explicit USAGE above / via pg_database_owner; Supabase Auth uses the auth schema.
-revoke usage on schema public from public;
+-- Block PostgREST 'public' schema access for browser roles. Revoking from PUBLIC alone does
+-- NOT remove a direct grant that was previously given to anon/authenticated, so name all three.
+-- This also revokes CREATE on public. service_role/postgres keep explicit USAGE below;
+-- Supabase Auth uses the auth schema, not public.
+revoke all on schema public from public, anon, authenticated;
 grant usage on schema public to service_role;
 grant usage on schema public to postgres;
 

@@ -1375,13 +1375,19 @@
   async function loadCustomerOrders() {
     if (!authSession || !authSession.access_token) return false;
     if (!(location.protocol === "http:" || location.protocol === "https:")) return false;
+    // Capture the session that started this request. If the customer signs out or switches
+    // account while the request is in flight, its late response must never repaint orders.
+    const requestSession = authSession;
     try {
       const response = await fetchWithTimeout("/api/my-orders", {
         method: "POST",
-        headers: { Authorization: "Bearer " + authSession.access_token }
+        headers: { Authorization: "Bearer " + requestSession.access_token }
       }, 10000);
       if (!response.ok) throw new Error("Could not load verified orders.");
       const data = await response.json();
+      // A sign-out, account switch or token refresh superseded this request. Null is a
+      // distinct "discarded" result so callers don't treat it as a failed refresh.
+      if (authSession !== requestSession) return null;
       lastOrdersRefreshAt = Date.now();
       customerOrders = (data.orders || []).map(orderFromServerShape);
       renderOrders();
@@ -1832,9 +1838,11 @@
   if (refreshCustomerOrdersBtn) {
     refreshCustomerOrdersBtn.addEventListener("click", async () => {
       refreshCustomerOrdersBtn.disabled = true;
-      const ok = await loadCustomerOrders();
+      const result = await loadCustomerOrders();
       refreshCustomerOrdersBtn.disabled = false;
-      showToast(ok ? "Orders refreshed from your account" : "Could not refresh orders right now — please try again.");
+      // A newer session (or sign-out) superseded this request; that flow owns the UI feedback.
+      if (result === null) return;
+      showToast(result ? "Orders refreshed from your account" : "Could not refresh orders right now — please try again.");
     });
   }
   document.addEventListener("visibilitychange", () => {
